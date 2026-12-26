@@ -605,6 +605,7 @@ fn sidebar_group_popup_frame(ui: &Ui) -> egui::Frame {
 
 /// Menu suspenso com os escopos de backup, aberto enquanto o ponteiro estiver
 /// sobre o botão ou sobre o próprio menu.
+#[cfg(not(target_os = "android"))]
 fn backup_scope_menu(
     ui: &Ui,
     response: &egui::Response,
@@ -660,6 +661,64 @@ fn backup_scope_menu(
         ctx.data_mut(|d| d.remove::<Rect>(rect_key));
         egui::Popup::close_id(&ctx, popup_id);
     }
+    chosen
+}
+
+/// No Android não há hover: tocar no botão abre o menu de escopos e a escolha
+/// acontece no toque seguinte.
+#[cfg(target_os = "android")]
+fn backup_scope_menu(
+    ui: &Ui,
+    response: &egui::Response,
+    tr: &Tr,
+    align: egui::RectAlign,
+    gap: f32,
+    width: f32,
+) -> Option<storage::BackupScope> {
+    // Usa um booleano próprio em vez de popup por memória: o egui mantém
+    // apenas um popup por viewport, então abrir o submenu pelo estado de
+    // memória fecharia o menu pai de três pontinhos.
+    let ctx = response.ctx.clone();
+    let popup_id = egui::Popup::default_response_id(response);
+    let open_key = popup_id.with("open");
+    let mut open = ctx.data(|d| d.get_temp::<bool>(open_key)).unwrap_or(false);
+    if response.clicked() {
+        open = !open;
+    }
+    let mut chosen = None;
+    let menu_frame = sidebar_group_popup_frame(ui);
+    if open {
+        egui::Popup::from_response(response)
+            .id(popup_id)
+            .align(align)
+            .gap(gap)
+            .open_bool(&mut open)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .frame(menu_frame)
+            .width(width)
+            .show(|ui| {
+                ui.set_min_width((width - 12.0).max(80.0));
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let scopes = storage::BackupScope::ALL;
+                for scope in scopes {
+                    if widgets::nav_sub_item(
+                        ui,
+                        backup_scope_label(tr, scope),
+                        None,
+                        false,
+                        NavTone::Neutral,
+                    )
+                    .clicked()
+                    {
+                        chosen = Some(scope);
+                    }
+                }
+            });
+    }
+    if chosen.is_some() {
+        open = false;
+    }
+    ctx.data_mut(|d| d.insert_temp(open_key, open));
     chosen
 }
 
@@ -3013,9 +3072,15 @@ impl RemindersApp {
                     let dots = widgets::three_dots_button(ui, ButtonKind::Secondary, dots_size)
                         .on_hover_text(tr.menu_more_actions);
                     let menu_frame = sidebar_group_popup_frame(ui);
+                    let menu_close_behavior = if cfg!(target_os = "android") {
+                        egui::PopupCloseBehavior::CloseOnClickOutside
+                    } else {
+                        egui::PopupCloseBehavior::CloseOnClick
+                    };
                     egui::Popup::menu(&dots)
                         .align(egui::RectAlign::TOP_END)
                         .gap(6.0)
+                        .close_behavior(menu_close_behavior)
                         .frame(menu_frame)
                         .width(188.0)
                         .show(|ui| {
@@ -3028,6 +3093,7 @@ impl RemindersApp {
                                 false,
                                 NavTone::Neutral,
                             );
+                            #[cfg(not(target_os = "android"))]
                             if import_item.clicked() {
                                 menu_import = Some(storage::BackupScope::Everything);
                                 ui.close();
@@ -3050,6 +3116,7 @@ impl RemindersApp {
                                 false,
                                 NavTone::Neutral,
                             );
+                            #[cfg(not(target_os = "android"))]
                             if export_item.clicked() {
                                 menu_export = Some(storage::BackupScope::Everything);
                                 ui.close();
@@ -9122,8 +9189,11 @@ impl RemindersApp {
                                             250.0,
                                         ) {
                                             do_export = Some(scope);
-                                        } else if export_response.clicked() {
-                                            do_export = Some(storage::BackupScope::Everything);
+                                        } else {
+                                            #[cfg(not(target_os = "android"))]
+                                            if export_response.clicked() {
+                                                do_export = Some(storage::BackupScope::Everything);
+                                            }
                                         }
                                         let import_response = widgets::button_compact(
                                             ui,
@@ -9141,8 +9211,11 @@ impl RemindersApp {
                                             250.0,
                                         ) {
                                             do_import = Some(scope);
-                                        } else if import_response.clicked() {
-                                            do_import = Some(storage::BackupScope::Everything);
+                                        } else {
+                                            #[cfg(not(target_os = "android"))]
+                                            if import_response.clicked() {
+                                                do_import = Some(storage::BackupScope::Everything);
+                                            }
                                         }
                                     });
                                     ui.add_space(4.0);
