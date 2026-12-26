@@ -392,6 +392,20 @@ pub fn sanitize_calendar_events(events: &mut [CalendarEvent], tr: &Tr) {
             CalendarRule::Easter { offset_days } => {
                 *offset_days = (*offset_days).clamp(-366, 366);
             }
+            CalendarRule::NthWeekday {
+                month,
+                weekday,
+                nth,
+            } => {
+                *month = (*month).clamp(1, 12);
+                *weekday = (*weekday).min(6);
+                *nth = match *nth {
+                    n if n < -1 => -1,
+                    0 => 1,
+                    n if n > 5 => 5,
+                    n => n,
+                };
+            }
         }
         if let Some(image) = &e.image {
             let trimmed = image.trim();

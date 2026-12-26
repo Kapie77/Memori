@@ -1326,6 +1326,28 @@ impl Tr {
         format!("{:02}:{:02}", hour.min(23), minute.min(59))
     }
 
+    /// Rótulo da ocorrência de um dia da semana no mês (1..=5 ou -1 = último).
+    pub fn event_nth_label(&self, nth: i32) -> &'static str {
+        match nth {
+            1 => self.event_nth_first,
+            2 => self.event_nth_second,
+            3 => self.event_nth_third,
+            4 => self.event_nth_fourth,
+            5 => self.event_nth_fifth,
+            -1 => self.event_nth_last,
+            _ => self.event_nth_first,
+        }
+    }
+
+    /// Ex.: "Next date: 10/05/2026".
+    pub fn event_next_date(&self, date: &str) -> String {
+        match self.lang {
+            Language::En => format!("Next date: {date}"),
+            Language::PtBr => format!("Próxima data: {date}"),
+            Language::Es => format!("Próxima fecha: {date}"),
+        }
+    }
+
     pub fn event_created_toast(&self, title: &str) -> String {
         match self.lang {
             Language::En => format!("Event “{title}” added to your calendar."),
@@ -2029,9 +2051,25 @@ define_tr! {
     event_image_choose: "Choose image...", "Escolher imagem...", "Elegir imagen...";
     event_image_remove: "Remove image", "Remover imagem", "Quitar imagen";
     event_image_hint: "PNG or JPEG. Large images are resized automatically.", "PNG ou JPEG. Imagens grandes são redimensionadas automaticamente.", "PNG o JPEG. Las imágenes grandes se redimensionan automáticamente.";
-    event_movable_badge: "Movable date (based on Easter)", "Data móvel (baseada na Páscoa)", "Fecha móvil (basada en la Pascua)";
-    event_movable_desc: "This event follows Easter Sunday, so its date changes every year.", "Este evento segue o Domingo de Páscoa, então a data muda a cada ano.", "Este evento sigue el Domingo de Pascua, así que la fecha cambia cada año.";
-    event_use_fixed_date: "Use a fixed date", "Usar uma data fixa", "Usar una fecha fija";
+    event_date_mode_fixed: "Fixed date", "Data fixa", "Fecha fija";
+    event_date_mode_easter: "Based on Easter", "Baseada na Páscoa", "Basada en Pascua";
+    event_date_mode_weekday: "Weekday of month", "Dia da semana do mês", "Día de la semana del mes";
+    event_movable_badge: "Movable date", "Data móvel", "Fecha móvil";
+    event_movable_desc: "Movable dates change every year according to Easter or the weekday of the month.", "Datas móveis mudam a cada ano conforme a Páscoa ou o dia da semana do mês.", "Las fechas móviles cambian cada año según la Pascua o el día de la semana del mes.";
+    event_easter_days_label: "Days from Easter Sunday", "Dias em relação ao Domingo de Páscoa", "Días respecto al Domingo de Pascua";
+    event_easter_before: "Before", "Antes", "Antes";
+    event_easter_after: "After", "Depois", "Después";
+    event_easter_preset_easter: "Easter (0)", "Páscoa (0)", "Pascua (0)";
+    event_easter_preset_good_friday: "Good Friday (-2)", "Sexta-feira Santa (-2)", "Viernes Santo (-2)";
+    event_easter_preset_carnival: "Carnival (-47)", "Carnaval (-47)", "Carnaval (-47)";
+    event_nth_label: "Occurrence", "Ocorrência", "Ocurrencia";
+    event_weekday_label: "Weekday", "Dia da semana", "Día de la semana";
+    event_nth_first: "First", "Primeiro", "Primero";
+    event_nth_second: "Second", "Segundo", "Segundo";
+    event_nth_third: "Third", "Terceiro", "Tercero";
+    event_nth_fourth: "Fourth", "Quarto", "Cuarto";
+    event_nth_fifth: "Fifth", "Quinto", "Quinto";
+    event_nth_last: "Last", "Último", "Último";
     save_event_new: "Save event", "Salvar evento", "Guardar evento";
     error_event_title_required: "Give the event a title.", "Dê um título ao evento.", "Ponle un título al evento.";
     delete_event_title: "Delete event?", "Excluir evento?", "¿Eliminar evento?";
@@ -2053,8 +2091,8 @@ define_tr! {
     builtin_remove: "Remove", "Remover", "Quitar";
     builtin_western_name: "Western Calendar", "Calendário Ocidental", "Calendario Occidental";
     builtin_western_desc: "New Year, Valentine's Day, Easter, Halloween and Christmas, with illustrations.", "Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal, com ilustrações.", "Año Nuevo, Día de San Valentín, Pascua, Halloween y Navidad, con ilustraciones.";
-    builtin_brazil_name: "Brazil Holidays", "Feriados do Brasil", "Días Festivos de Brasil";
-    builtin_brazil_desc: "Brazilian national holidays and traditional dates, including Easter and Christmas.", "Feriados nacionais e datas tradicionais do Brasil, incluindo Páscoa e Natal.", "Feriados nacionales y fechas tradicionales de Brasil, incluida la Pascua y la Navidad.";
+    builtin_brazil_name: "Brazilian Holidays", "Feriados Brasileiros", "Feriados de Brasil";
+    builtin_brazil_desc: "Brazilian national holidays, including movable dates such as Carnival, Good Friday and Easter, plus Christmas.", "Feriados nacionais do Brasil, incluindo datas móveis como Carnaval, Paixão de Cristo e Páscoa, além do Natal.", "Feriados nacionales de Brasil, incluidas fechas móviles como Carnaval, Viernes Santo y Pascua, además de Navidad.";
     import_url_label: "Calendar address (JSON or ICS)", "Endereço do calendário (JSON ou ICS)", "Dirección del calendario (JSON o ICS)";
     import_url_hint: "https://example.com/calendar.ics", "https://exemplo.com/calendario.ics", "https://ejemplo.com/calendario.ics";
     import_url_button: "Import from URL", "Importar da internet", "Importar desde URL";
@@ -2093,16 +2131,22 @@ define_tr! {
     pack_halloween_desc: "Happy Halloween! Trick or treat!", "Feliz Halloween! Doces ou travessuras!", "¡Feliz Halloween! ¡Truco o trato!";
     pack_christmas_title: "Christmas", "Natal", "Navidad";
     pack_christmas_desc: "Today is Christmas. Merry Christmas!", "Hoje é Natal. Feliz Natal!", "Hoy es Navidad. ¡Feliz Navidad!";
-    pack_tiradentes_title: "Tiradentes' Day", "Dia de Tiradentes", "Día de Tiradentes";
+    pack_tiradentes_title: "Tiradentes' Day", "Tiradentes", "Día de Tiradentes";
     pack_tiradentes_desc: "National holiday in honor of Tiradentes, a symbol of Brazilian independence.", "Feriado nacional em homenagem a Tiradentes, símbolo da independência do Brasil.", "Feriado nacional en homenaje a Tiradentes, símbolo de la independencia de Brasil.";
-    pack_independence_title: "Independence Day", "Dia da Independência", "Día de la Independencia";
+    pack_independence_title: "Independence Day", "Independência do Brasil", "Día de la Independencia";
     pack_independence_desc: "Brazil's Independence Day. Viva o Brasil!", "Dia da Independência do Brasil. Viva o Brasil!", "Día de la Independencia de Brasil. ¡Viva Brasil!";
     pack_aparecida_title: "Our Lady of Aparecida", "Nossa Senhora Aparecida", "Nuestra Señora de Aparecida";
     pack_aparecida_desc: "Patroness of Brazil — a national holiday.", "Padroeira do Brasil — feriado nacional.", "Patrona de Brasil — feriado nacional.";
-    pack_finados_title: "All Souls' Day", "Finados", "Día de los Difuntos";
+    pack_finados_title: "All Souls' Day", "Dia dos Finados", "Día de los Difuntos";
     pack_finados_desc: "A day to remember and honor those who have passed away.", "Dia para lembrar e homenagear quem já partiu.", "Día para recordar y honrar a quienes ya partieron.";
     pack_republic_title: "Republic Proclamation Day", "Proclamação da República", "Día de la Proclamación de la República";
     pack_republic_desc: "National holiday celebrating the proclamation of the Brazilian Republic.", "Feriado nacional que celebra a proclamação da República no Brasil.", "Feriado nacional que celebra la proclamación de la República en Brasil.";
+    pack_carnival_title: "Carnival", "Carnaval", "Carnaval";
+    pack_carnival_desc: "Movable date: Tuesday before Ash Wednesday, 47 days before Easter.", "Data móvel: terça-feira antes da Quarta-feira de Cinzas, 47 dias antes da Páscoa.", "Fecha móvil: martes antes del Miércoles de Ceniza, 47 días antes de Pascua.";
+    pack_good_friday_title: "Good Friday", "Paixão de Cristo", "Viernes Santo";
+    pack_good_friday_desc: "Movable date: Friday before Easter Sunday, 2 days before Easter.", "Data móvel: sexta-feira santa, 2 dias antes da Páscoa.", "Fecha móvil: viernes antes del Domingo de Pascua, 2 días antes.";
+    pack_labor_title: "Labor Day", "Dia Mundial do Trabalho", "Día del Trabajador";
+    pack_labor_desc: "International Workers' Day.", "Dia Mundial do Trabalho.", "Día Internacional de los Trabajadores.";
 
     // ----- Free Games -----
     free_games_title: "Free Games", "Jogos Grátis", "Juegos Gratis";

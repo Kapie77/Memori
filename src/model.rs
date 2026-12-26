@@ -295,11 +295,78 @@ pub enum CalendarRule {
         #[serde(default)]
         offset_days: i32,
     },
+    /// Data móvel: enésimo dia da semana do mês (ex.: segundo domingo de maio).
+    /// `weekday`: 0 = segunda-feira ... 6 = domingo.
+    /// `nth`: 1 a 5, ou -1 para o último dia da semana do mês.
+    NthWeekday { month: u32, weekday: u32, nth: i32 },
 }
 
 impl Default for CalendarRule {
     fn default() -> Self {
         Self::Annual { month: 1, day: 1 }
+    }
+}
+
+impl CalendarRule {
+    /// A data varia de um ano para o outro?
+    pub fn is_movable(self) -> bool {
+        !matches!(self, Self::Annual { .. })
+    }
+
+    /// Data da regra em um determinado ano (se a regra for válida).
+    pub fn date_in_year(self, year: i32) -> Option<NaiveDate> {
+        match self {
+            Self::Annual { month, day } => {
+                if !(1..=12).contains(&month) {
+                    return None;
+                }
+                let max_day = days_in_month(year, month);
+                NaiveDate::from_ymd_opt(year, month, day.clamp(1, max_day))
+            }
+            Self::Easter { offset_days } => {
+                let easter = easter_date(year)?;
+                easter.checked_add_signed(Duration::days(i64::from(offset_days)))
+            }
+            Self::NthWeekday {
+                month,
+                weekday,
+                nth,
+            } => {
+                if !(1..=12).contains(&month) || weekday > 6 || nth == 0 || nth < -1 || nth > 5 {
+                    return None;
+                }
+                let first = NaiveDate::from_ymd_opt(year, month, 1)?;
+                let first_weekday = first.weekday().num_days_from_monday() as i64;
+                let delta = (i64::from(weekday) - first_weekday).rem_euclid(7);
+                let days = i64::from(days_in_month(year, month));
+                if nth == -1 {
+                    let last_offset = days - 1;
+                    let last_weekday = (first_weekday + last_offset).rem_euclid(7);
+                    let back = (last_weekday - i64::from(weekday)).rem_euclid(7);
+                    first.checked_add_signed(Duration::days(last_offset - back))
+                } else {
+                    let offset = delta + i64::from(nth - 1) * 7;
+                    if offset >= days {
+                        None
+                    } else {
+                        first.checked_add_signed(Duration::days(offset))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Próxima ocorrência da regra a partir de `from` (inclusive).
+    pub fn next_occurrence(self, from: NaiveDate) -> Option<NaiveDate> {
+        for offset in 0..=8 {
+            let year = from.year() + offset;
+            if let Some(date) = self.date_in_year(year) {
+                if date >= from {
+                    return Some(date);
+                }
+            }
+        }
+        None
     }
 }
 
@@ -439,19 +506,7 @@ impl CalendarEvent {
 
     /// Data do evento em um determinado ano (se a regra for válida).
     pub fn date_in_year(&self, year: i32) -> Option<NaiveDate> {
-        match self.rule {
-            CalendarRule::Annual { month, day } => {
-                if !(1..=12).contains(&month) {
-                    return None;
-                }
-                let max_day = days_in_month(year, month);
-                NaiveDate::from_ymd_opt(year, month, day.clamp(1, max_day))
-            }
-            CalendarRule::Easter { offset_days } => {
-                let easter = easter_date(year)?;
-                easter.checked_add_signed(Duration::days(i64::from(offset_days)))
-            }
-        }
+        self.rule.date_in_year(year)
     }
 
     /// O evento acontece nessa data?
@@ -461,15 +516,7 @@ impl CalendarEvent {
 
     /// Próxima ocorrência a partir de `from` (inclusive).
     pub fn next_occurrence(&self, from: NaiveDate) -> Option<NaiveDate> {
-        for offset in 0..=8 {
-            let year = from.year() + offset;
-            if let Some(date) = self.date_in_year(year) {
-                if date >= from {
-                    return Some(date);
-                }
-            }
-        }
-        None
+        self.rule.next_occurrence(from)
     }
 
     /// Se o evento acontece hoje e o horário já passou, marca o ano como já
@@ -1383,6 +1430,66 @@ mod tests {
         assert_eq!(
             leap.date_in_year(2028),
             NaiveDate::from_ymd_opt(2028, 2, 29)
+        );
+    }
+
+    #[test]
+    fn calendar_rule_nth_weekday_and_last_occurrence() {
+        // Segundo domingo de maio (Dia das Mães): 10/05/2026 e 09/05/2027.
+        let mothers_day = CalendarRule::NthWeekday {
+            month: 5,
+            weekday: 6,
+            nth: 2,
+        };
+        assert!(mothers_day.is_movable());
+        let json = serde_json::to_string(&mothers_day).unwrap();
+        assert_eq!(
+            serde_json::from_str::<CalendarRule>(&json).unwrap(),
+            mothers_day
+        );
+        assert_eq!(
+            mothers_day.date_in_year(2026),
+            NaiveDate::from_ymd_opt(2026, 5, 10)
+        );
+        assert_eq!(
+            mothers_day.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 5, 9)
+        );
+        // Último domingo de outubro de 2026 = 25/10/2026.
+        let last_sunday = CalendarRule::NthWeekday {
+            month: 10,
+            weekday: 6,
+            nth: -1,
+        };
+        assert_eq!(
+            last_sunday.date_in_year(2026),
+            NaiveDate::from_ymd_opt(2026, 10, 25)
+        );
+        // Quinta quinta-feira de abril de 2026 = 30/04/2026; em novembro de 2025 não existe.
+        let fifth_thursday = CalendarRule::NthWeekday {
+            month: 4,
+            weekday: 3,
+            nth: 5,
+        };
+        assert_eq!(
+            fifth_thursday.date_in_year(2026),
+            NaiveDate::from_ymd_opt(2026, 4, 30)
+        );
+        let fifth_thursday_nov = CalendarRule::NthWeekday {
+            month: 11,
+            weekday: 3,
+            nth: 5,
+        };
+        assert_eq!(fifth_thursday_nov.date_in_year(2025), None);
+        assert!(!CalendarRule::Annual { month: 1, day: 1 }.is_movable());
+        assert_eq!(
+            CalendarRule::NthWeekday {
+                month: 13,
+                weekday: 0,
+                nth: 1
+            }
+            .date_in_year(2026),
+            None
         );
     }
 

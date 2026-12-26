@@ -189,6 +189,26 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             now,
         ),
         CalendarEvent::with_easter(
+            tr.pack_carnival_title,
+            tr.pack_carnival_desc,
+            -47,
+            9,
+            0,
+            None,
+            src_brazil.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_good_friday_title,
+            tr.pack_good_friday_desc,
+            -2,
+            9,
+            0,
+            None,
+            src_brazil.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
             tr.pack_easter_title,
             tr.pack_easter_desc,
             0,
@@ -206,6 +226,17 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             9,
             0,
             Some(png_data_url(IMG_TIRADENTES)),
+            src_brazil.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_labor_title,
+            tr.pack_labor_desc,
+            5,
+            1,
+            9,
+            0,
+            None,
             src_brazil.clone(),
             now,
         ),
@@ -853,19 +884,43 @@ mod tests {
         assert_eq!(packs_en[0].id, WESTERN_PACK);
         assert_eq!(packs_en[1].id, BRAZIL_PACK);
         assert_eq!(packs_en[0].events.len(), 5);
-        assert_eq!(packs_en[1].events.len(), 8);
+        assert_eq!(packs_en[1].events.len(), 11);
+        assert_eq!(packs_pt[1].name, "Feriados Brasileiros");
         assert_ne!(packs_en[0].name, packs_pt[0].name);
 
         let easter = packs_en[0]
             .events
             .iter()
-            .find(|e| matches!(e.rule, CalendarRule::Easter { .. }))
+            .find(|e| matches!(e.rule, CalendarRule::Easter { offset_days: 0 }))
             .unwrap();
         assert_eq!(
             easter.date_in_year(2026),
             chrono::NaiveDate::from_ymd_opt(2026, 4, 5)
         );
         assert!(packs_en[0].events.iter().all(|e| e.image.is_some()));
+
+        let carnival = packs_en[1]
+            .events
+            .iter()
+            .find(|e| matches!(e.rule, CalendarRule::Easter { offset_days: -47 }))
+            .unwrap();
+        assert_eq!(
+            carnival.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 2, 17)
+        );
+        assert_eq!(
+            carnival.date_in_year(2025),
+            chrono::NaiveDate::from_ymd_opt(2025, 3, 4)
+        );
+        let good_friday = packs_en[1]
+            .events
+            .iter()
+            .find(|e| matches!(e.rule, CalendarRule::Easter { offset_days: -2 }))
+            .unwrap();
+        assert_eq!(
+            good_friday.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 4, 3)
+        );
     }
 
     #[test]
@@ -878,13 +933,13 @@ mod tests {
         assert!(pack_active(&events, WESTERN_PACK));
         assert!(!pack_active(&events, BRAZIL_PACK));
         // O calendário do Brasil compartilha Ano Novo, Páscoa e Natal com o
-        // Ocidental; apenas os outros 5 feriados devem ser adicionados.
+        // Ocidental; os outros 8 feriados devem ser adicionados.
         let added_brazil = activate_pack(&mut events, &packs[1], now);
-        assert_eq!(added_brazil, 5);
-        assert_eq!(events.len(), 10);
+        assert_eq!(added_brazil, 8);
+        assert_eq!(events.len(), 13);
         assert!(pack_active(&events, BRAZIL_PACK));
         let removed_brazil = remove_pack(&mut events, BRAZIL_PACK);
-        assert_eq!(removed_brazil, 5);
+        assert_eq!(removed_brazil, 8);
         assert_eq!(events.len(), 5);
         let removed = remove_pack(&mut events, WESTERN_PACK);
         assert_eq!(removed, 5);

@@ -156,16 +156,26 @@ enum EditorTarget {
     Existing(Uuid),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EventDateMode {
+    Fixed,
+    Easter,
+    NthWeekday,
+}
+
 struct EventEditorState {
     target: EditorTarget,
     session: u64,
     title: String,
     description: String,
+    date_mode: EventDateMode,
     month: u32,
     day: u32,
     hour: u32,
     minute: u32,
-    easter_offset: Option<i32>,
+    easter_offset: i32,
+    weekday: u32,
+    nth: i32,
     image: Option<String>,
     sound: Option<NotificationSound>,
     sound_custom: Option<String>,
@@ -180,11 +190,14 @@ impl EventEditorState {
             session: next_editor_session(),
             title: String::new(),
             description: String::new(),
+            date_mode: EventDateMode::Fixed,
             month: date.month(),
             day: date.day(),
             hour: 9,
             minute: 0,
-            easter_offset: None,
+            easter_offset: 0,
+            weekday: date.weekday().num_days_from_monday() as u32,
+            nth: ((date.day() - 1) / 7 + 1) as i32,
             image: None,
             sound: None,
             sound_custom: None,
@@ -195,13 +208,38 @@ impl EventEditorState {
 
     fn from_event(event: &CalendarEvent) -> Self {
         let today = Local::now().date_naive();
-        let fallback_date = event.date_in_year(today.year()).unwrap_or(today);
-        let (month, day, easter_offset) = match event.rule {
-            CalendarRule::Annual { month, day } => (month, day, None),
+        let fallback_date = event
+            .date_in_year(today.year())
+            .or_else(|| event.next_occurrence(today))
+            .unwrap_or(today);
+        let (date_mode, month, day, easter_offset, weekday, nth) = match event.rule {
+            CalendarRule::Annual { month, day } => (
+                EventDateMode::Fixed,
+                month,
+                day,
+                0,
+                fallback_date.weekday().num_days_from_monday() as u32,
+                ((fallback_date.day() - 1) / 7 + 1) as i32,
+            ),
             CalendarRule::Easter { offset_days } => (
+                EventDateMode::Easter,
                 fallback_date.month(),
                 fallback_date.day(),
-                Some(offset_days),
+                offset_days,
+                fallback_date.weekday().num_days_from_monday() as u32,
+                ((fallback_date.day() - 1) / 7 + 1) as i32,
+            ),
+            CalendarRule::NthWeekday {
+                month,
+                weekday,
+                nth,
+            } => (
+                EventDateMode::NthWeekday,
+                month,
+                fallback_date.day(),
+                0,
+                weekday,
+                nth,
             ),
         };
         Self {
@@ -209,16 +247,44 @@ impl EventEditorState {
             session: next_editor_session(),
             title: event.title.clone(),
             description: event.description.clone(),
+            date_mode,
             month,
             day,
             hour: event.hour.min(23),
             minute: event.minute.min(59),
             easter_offset,
+            weekday,
+            nth,
             image: event.image.clone(),
             sound: event.sound,
             sound_custom: event.sound_custom.clone(),
             error: None,
             focus_title: true,
+        }
+    }
+
+    fn rule(&self) -> CalendarRule {
+        match self.date_mode {
+            EventDateMode::Fixed => {
+                let month = self.month.clamp(1, 12);
+                let max_day = days_in_month(2024, month);
+                CalendarRule::Annual {
+                    month,
+                    day: self.day.clamp(1, max_day),
+                }
+            }
+            EventDateMode::Easter => CalendarRule::Easter {
+                offset_days: self.easter_offset.clamp(-366, 366),
+            },
+            EventDateMode::NthWeekday => CalendarRule::NthWeekday {
+                month: self.month.clamp(1, 12),
+                weekday: self.weekday.min(6),
+                nth: match self.nth {
+                    -1 => -1,
+                    1..=5 => self.nth,
+                    _ => 1,
+                },
+            },
         }
     }
 }
@@ -535,6 +601,7 @@ pub struct RemindersApp {
     game_image_tx: Sender<GameImageResult>,
     game_image_rx: Receiver<GameImageResult>,
     builtin_packs: Vec<CalendarPack>,
+    expanded_packs: HashSet<String>,
     image_textures: HashMap<u64, TextureHandle>,
     channel_icons: ChannelIcons,
     brand_icons: BrandIcons,
@@ -868,6 +935,7 @@ impl RemindersApp {
             game_image_tx,
             game_image_rx,
             builtin_packs,
+            expanded_packs: HashSet::new(),
             image_textures: HashMap::new(),
             channel_icons,
             brand_icons,
@@ -1150,19 +1218,7 @@ impl RemindersApp {
                 editor.error = Some(tr.error_event_title_required.to_string());
                 return;
             }
-            let month = editor.month.clamp(1, 12);
-            let max_day = days_in_month(2024, month);
-            editor.month = month;
-            editor.day = editor.day.clamp(1, max_day);
-            let rule = match editor.easter_offset {
-                Some(offset) => CalendarRule::Easter {
-                    offset_days: offset.clamp(-366, 366),
-                },
-                None => CalendarRule::Annual {
-                    month,
-                    day: editor.day,
-                },
-            };
+            let rule = editor.rule();
             editor.error = None;
             (
                 editor.target,
@@ -4296,6 +4352,9 @@ impl RemindersApp {
 
     fn calendars_view(&mut self, ui: &mut Ui, ctx: &Context) {
         let tr = self.tr();
+        let date_format = self.store.settings.date_format;
+        let time_format = self.store.settings.time_format;
+        let today = Local::now().date_naive();
         let total_events = self.store.calendar_events.len();
 
         ui.horizontal(|ui| {
@@ -4329,6 +4388,7 @@ impl RemindersApp {
         let packs = self.builtin_packs.clone();
         let mut activate_pack: Option<String> = None;
         let mut remove_pack: Option<String> = None;
+        let mut toggle_pack: Option<String> = None;
         let mut start_url = false;
         let mut pick_file = false;
         let mut export_events = false;
@@ -4408,6 +4468,7 @@ impl RemindersApp {
 
                 for pack in &packs {
                     let active = calendar::pack_active(&self.store.calendar_events, pack.id);
+                    let expanded = self.expanded_packs.contains(pack.id);
                     egui::Frame::new()
                         .fill(theme::p().surface)
                         .corner_radius(theme::rounded(14))
@@ -4431,11 +4492,22 @@ impl RemindersApp {
                                         .wrap(),
                                     );
                                     ui.add_space(4.0);
-                                    ui.label(
-                                        RichText::new(tr.events_count(pack.events.len()))
-                                            .font(theme::regular(11.5))
-                                            .color(theme::p().faint),
+                                    let count_label = format!(
+                                        "{}  {}",
+                                        tr.events_count(pack.events.len()),
+                                        if expanded { "▴" } else { "▾" }
                                     );
+                                    if widgets::chip_link(
+                                        ui,
+                                        &count_label,
+                                        theme::p().muted,
+                                        theme::p().surface_2,
+                                        theme::p().surface_3,
+                                    )
+                                    .clicked()
+                                    {
+                                        toggle_pack = Some(pack.id.to_string());
+                                    }
                                 });
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     if active {
@@ -4470,6 +4542,53 @@ impl RemindersApp {
                                     }
                                 });
                             });
+                            if expanded {
+                                ui.add_space(10.0);
+                                ui.separator();
+                                ui.add_space(8.0);
+                                for event in &pack.events {
+                                    let date_text = event
+                                        .date_in_year(today.year())
+                                        .or_else(|| event.next_occurrence(today))
+                                        .map(|date| tr.format_date_short_with(date, date_format))
+                                        .unwrap_or_else(|| tr.every_year.to_string());
+                                    let time_text =
+                                        tr.format_time_with(event.hour, event.minute, time_format);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
+                                        ui.label(
+                                            RichText::new(format!("{date_text}  •  {time_text}"))
+                                                .font(theme::medium(12.0))
+                                                .color(theme::p().accent_hover),
+                                        );
+                                        ui.label(
+                                            RichText::new(&event.title)
+                                                .font(theme::semibold(13.0))
+                                                .color(theme::p().text),
+                                        );
+                                        if event.rule.is_movable() {
+                                            widgets::chip(
+                                                ui,
+                                                tr.event_movable_badge,
+                                                theme::p().muted,
+                                                theme::p().surface_2,
+                                                Some(theme::p().border),
+                                            );
+                                        }
+                                    });
+                                    if !event.description.is_empty() {
+                                        ui.add(
+                                            Label::new(
+                                                RichText::new(&event.description)
+                                                    .font(theme::regular(11.5))
+                                                    .color(theme::p().muted),
+                                            )
+                                            .wrap(),
+                                        );
+                                    }
+                                    ui.add_space(8.0);
+                                }
+                            }
                         });
                     ui.add_space(10.0);
                 }
@@ -4482,6 +4601,11 @@ impl RemindersApp {
         }
         if let Some(pack_id) = remove_pack {
             self.confirm_remove_pack = Some(pack_id);
+        }
+        if let Some(pack_id) = toggle_pack {
+            if !self.expanded_packs.remove(&pack_id) {
+                self.expanded_packs.insert(pack_id);
+            }
         }
         if start_url {
             self.start_calendar_fetch(ctx);
@@ -6989,6 +7113,8 @@ impl RemindersApp {
             return;
         };
         let tr = self.tr();
+        let date_format = self.store.settings.date_format;
+        let today = Local::now().date_naive();
         let is_new = matches!(editor.target, EditorTarget::New);
         let mut time_format = tr.resolve_time_format(self.store.settings.time_format);
         let mut time_format_changed = false;
@@ -6998,7 +7124,6 @@ impl RemindersApp {
         let mut remove_image = false;
         let mut choose_sound = false;
         let mut remove_sound = false;
-        let mut clear_easter = false;
         let image_texture = editor
             .image
             .as_ref()
@@ -7050,91 +7175,261 @@ impl RemindersApp {
 
                         ui.add_space(14.0);
                         modal_label(ui, tr.label_event_date);
-                        ui.add_space(4.0);
-                        if editor.easter_offset.is_some() {
-                            egui::Frame::new()
-                                .fill(theme::accent_soft())
-                                .corner_radius(theme::rounded(12))
-                                .inner_margin(Margin::symmetric(14, 11))
-                                .stroke(Stroke::new(1.0, theme::alpha(theme::p().accent, 70)))
-                                .show(ui, |ui| {
-                                    ui.label(
-                                        RichText::new(format!("🐣  {}", tr.event_movable_badge))
-                                            .font(theme::semibold(13.0))
-                                            .color(theme::p().text),
-                                    );
-                                    ui.add(
-                                        Label::new(
-                                            RichText::new(tr.event_movable_desc)
-                                                .font(theme::regular(12.0))
-                                                .color(theme::p().text_soft),
-                                        )
-                                        .wrap(),
-                                    );
-                                    ui.add_space(6.0);
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.event_use_fixed_date,
-                                        ButtonKind::Secondary,
-                                        30.0,
-                                        12.0,
-                                    )
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                            for (mode, label) in [
+                                (EventDateMode::Fixed, tr.event_date_mode_fixed),
+                                (EventDateMode::Easter, tr.event_date_mode_easter),
+                                (EventDateMode::NthWeekday, tr.event_date_mode_weekday),
+                            ] {
+                                if widgets::selectable_chip(ui, label, editor.date_mode == mode)
                                     .clicked()
-                                    {
-                                        clear_easter = true;
-                                    }
-                                });
-                        } else {
-                            ui.scope(|ui| {
-                                ui.spacing_mut().interact_size.y = 38.0;
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        RichText::new(tr.label_month)
-                                            .font(theme::regular(12.5))
-                                            .color(theme::p().muted),
-                                    );
-                                    egui::ComboBox::from_id_salt(("event-month", editor.session))
+                                {
+                                    editor.date_mode = mode;
+                                }
+                            }
+                        });
+                        ui.add_space(8.0);
+                        match editor.date_mode {
+                            EventDateMode::Fixed => {
+                                ui.scope(|ui| {
+                                    ui.spacing_mut().interact_size.y = 38.0;
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(tr.label_month)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        egui::ComboBox::from_id_salt((
+                                            "event-month",
+                                            editor.session,
+                                        ))
                                         .selected_text(
                                             RichText::new(tr.month_name_cap(editor.month))
                                                 .color(theme::p().text),
                                         )
                                         .width(150.0)
-                                        .show_ui(ui, |ui| {
-                                            for month in 1..=12u32 {
-                                                ui.selectable_value(
-                                                    &mut editor.month,
-                                                    month,
-                                                    tr.month_name_cap(month),
-                                                );
-                                            }
-                                        });
-                                    ui.add_space(4.0);
-                                    ui.label(
-                                        RichText::new(tr.label_day)
-                                            .font(theme::regular(12.5))
-                                            .color(theme::p().muted),
-                                    );
-                                    let max_day = days_in_month(2024, editor.month);
-                                    if editor.day > max_day {
-                                        editor.day = max_day;
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for month in 1..=12u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.month,
+                                                        month,
+                                                        tr.month_name_cap(month),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                        ui.add_space(4.0);
+                                        ui.label(
+                                            RichText::new(tr.label_day)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        let max_day = days_in_month(2024, editor.month);
+                                        if editor.day > max_day {
+                                            editor.day = max_day;
+                                        }
+                                        egui::ComboBox::from_id_salt(("event-day", editor.session))
+                                            .selected_text(
+                                                RichText::new(editor.day.to_string())
+                                                    .color(theme::p().text),
+                                            )
+                                            .width(90.0)
+                                            .show_ui(ui, |ui| {
+                                                for day in 1..=max_day {
+                                                    ui.selectable_value(
+                                                        &mut editor.day,
+                                                        day,
+                                                        day.to_string(),
+                                                    );
+                                                }
+                                            });
+                                    });
+                                });
+                            }
+                            EventDateMode::Easter => {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    for (offset, label) in [
+                                        (0, tr.event_easter_preset_easter),
+                                        (-2, tr.event_easter_preset_good_friday),
+                                        (-47, tr.event_easter_preset_carnival),
+                                    ] {
+                                        if widgets::selectable_chip(
+                                            ui,
+                                            label,
+                                            editor.easter_offset == offset,
+                                        )
+                                        .clicked()
+                                        {
+                                            editor.easter_offset = offset;
+                                        }
                                     }
-                                    egui::ComboBox::from_id_salt(("event-day", editor.session))
+                                });
+                                ui.add_space(8.0);
+                                let before = editor.easter_offset < 0;
+                                let mut days = editor.easter_offset.unsigned_abs().min(366);
+                                ui.label(
+                                    RichText::new(tr.event_easter_days_label)
+                                        .font(theme::regular(12.5))
+                                        .color(theme::p().muted),
+                                );
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    let mut before_now = before;
+                                    if widgets::selectable_chip(
+                                        ui,
+                                        tr.event_easter_before,
+                                        before_now,
+                                    )
+                                    .clicked()
+                                    {
+                                        before_now = true;
+                                    }
+                                    if widgets::selectable_chip(
+                                        ui,
+                                        tr.event_easter_after,
+                                        !before_now,
+                                    )
+                                    .clicked()
+                                    {
+                                        before_now = false;
+                                    }
+                                    let response =
+                                        widgets::number_input(ui, &mut days, 72.0, 0..=366);
+                                    if before_now != before || response.changed() {
+                                        editor.easter_offset = if before_now {
+                                            -(days as i32)
+                                        } else {
+                                            days as i32
+                                        };
+                                    }
+                                });
+                            }
+                            EventDateMode::NthWeekday => {
+                                ui.scope(|ui| {
+                                    ui.spacing_mut().interact_size.y = 38.0;
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(
+                                            RichText::new(tr.label_month)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        egui::ComboBox::from_id_salt((
+                                            "event-month",
+                                            editor.session,
+                                        ))
                                         .selected_text(
-                                            RichText::new(editor.day.to_string())
+                                            RichText::new(tr.month_name_cap(editor.month))
                                                 .color(theme::p().text),
                                         )
-                                        .width(90.0)
-                                        .show_ui(ui, |ui| {
-                                            for day in 1..=max_day {
-                                                ui.selectable_value(
-                                                    &mut editor.day,
-                                                    day,
-                                                    day.to_string(),
-                                                );
-                                            }
-                                        });
+                                        .width(150.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for month in 1..=12u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.month,
+                                                        month,
+                                                        tr.month_name_cap(month),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                        ui.add_space(4.0);
+                                        ui.label(
+                                            RichText::new(tr.event_nth_label)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        egui::ComboBox::from_id_salt(("event-nth", editor.session))
+                                            .selected_text(
+                                                RichText::new(tr.event_nth_label(editor.nth))
+                                                    .color(theme::p().text),
+                                            )
+                                            .width(120.0)
+                                            .show_ui(ui, |ui| {
+                                                for nth in [1, 2, 3, 4, 5, -1] {
+                                                    ui.selectable_value(
+                                                        &mut editor.nth,
+                                                        nth,
+                                                        tr.event_nth_label(nth),
+                                                    );
+                                                }
+                                            });
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(
+                                            RichText::new(tr.event_weekday_label)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        let selected_weekday =
+                                            tr.weekday_name(editor.weekday.min(6) as usize);
+                                        egui::ComboBox::from_id_salt((
+                                            "event-weekday",
+                                            editor.session,
+                                        ))
+                                        .selected_text(
+                                            RichText::new(selected_weekday).color(theme::p().text),
+                                        )
+                                        .width(170.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for weekday in 0..=6u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.weekday,
+                                                        weekday,
+                                                        tr.weekday_name(weekday as usize),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                    });
                                 });
+                            }
+                        }
+
+                        let preview_date = editor
+                            .rule()
+                            .next_occurrence(today)
+                            .map(|date| tr.format_date_short_with(date, date_format));
+                        if let Some(preview) = preview_date {
+                            ui.add_space(8.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                ui.label(
+                                    RichText::new(format!("📅  {}", tr.event_next_date(&preview)))
+                                        .font(theme::medium(12.0))
+                                        .color(theme::p().accent_hover),
+                                );
+                                if editor.date_mode != EventDateMode::Fixed {
+                                    widgets::chip(
+                                        ui,
+                                        tr.event_movable_badge,
+                                        theme::p().muted,
+                                        theme::p().surface_2,
+                                        Some(theme::p().border),
+                                    );
+                                }
                             });
+                        }
+                        if editor.date_mode != EventDateMode::Fixed {
+                            ui.add_space(4.0);
+                            ui.add(
+                                Label::new(
+                                    RichText::new(tr.event_movable_desc)
+                                        .font(theme::regular(11.5))
+                                        .color(theme::p().muted),
+                                )
+                                .wrap(),
+                            );
                         }
 
                         ui.add_space(10.0);
@@ -7398,9 +7693,6 @@ impl RemindersApp {
         if time_format_changed {
             self.store.settings.time_format = time_format;
             self.persist();
-        }
-        if clear_easter {
-            editor.easter_offset = None;
         }
         if remove_image {
             editor.image = None;
