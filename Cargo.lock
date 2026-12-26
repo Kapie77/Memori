@@ -146,6 +146,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
+ "simd_cesu8",
  "thiserror 2.0.21",
 ]
 
@@ -2206,6 +2207,7 @@ dependencies = [
 name = "memori"
 version = "1.4.0"
 dependencies = [
+ "android-activity",
  "auto-launch",
  "base64",
  "chrono",
@@ -2214,6 +2216,7 @@ dependencies = [
  "egui",
  "egui-file-dialog",
  "image",
+ "jni",
  "notify-rust",
  "open",
  "serde",

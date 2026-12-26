@@ -17,6 +17,7 @@ use egui::{
     pos2, vec2, Align, Align2, Color32, Context, Id, Key, Label, Layout, Margin, Order, Rect,
     RichText, ScrollArea, Sense, Shadow, Stroke, TextureHandle, Ui, Vec2, ViewportCommand,
 };
+#[cfg(not(target_os = "android"))]
 use egui_file_dialog::{DialogState, FileDialog, FileDialogLabels};
 use uuid::Uuid;
 
@@ -41,6 +42,7 @@ use crate::{
     TELEGRAM_PNG, WHATSAPP_PNG,
 };
 
+#[cfg(not(target_os = "android"))]
 const ICON_ICO: &[u8] = include_bytes!("../assets/icon.ico");
 
 const GAME_IMAGE_WORKERS: usize = 4;
@@ -61,6 +63,19 @@ enum DialogMode {
     EventImage,
     EventSound,
     SoundFile(NotificationKind),
+}
+
+#[cfg(target_os = "android")]
+struct AndroidDialogState {
+    request: i32,
+    mode: DialogMode,
+    temp_path: Option<PathBuf>,
+}
+
+#[cfg(target_os = "android")]
+fn next_android_request() -> i32 {
+    static NEXT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -531,8 +546,13 @@ pub struct RemindersApp {
     settings_open: bool,
     settings_tab: SettingsTab,
     toasts: Vec<Toast>,
+    #[cfg(not(target_os = "android"))]
     file_dialog: Option<FileDialog>,
+    #[cfg(not(target_os = "android"))]
     dialog_mode: Option<DialogMode>,
+    #[cfg(target_os = "android")]
+    android_dialog: Option<AndroidDialogState>,
+    mobile_menu_open: bool,
     now: DateTime<Utc>,
     autostart_enabled: bool,
     notifier: Notifier,
@@ -666,21 +686,31 @@ impl RemindersApp {
         }
 
         // Garante o diretório de dados e grava o ícone usado pelas notificações do Windows.
-        let ico_path = storage::asset_file("icon.ico");
-        if let Some(parent) = ico_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(&ico_path, ICON_ICO);
+        #[cfg(not(target_os = "android"))]
+        let ico_path = {
+            let ico_path = storage::asset_file("icon.ico");
+            if let Some(parent) = ico_path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&ico_path, ICON_ICO);
+            ico_path
+        };
 
         // Iniciar com o sistema é o padrão: a cada execução, sincroniza o caminho
         // do executável no registro/atalho de inicialização automática.
-        autostart::migrate_legacy();
-        if store.settings.autostart {
-            let _ = autostart::set_enabled(true);
+        #[cfg(not(target_os = "android"))]
+        {
+            autostart::migrate_legacy();
+            if store.settings.autostart {
+                let _ = autostart::set_enabled(true);
+            }
         }
         let autostart_enabled = autostart::is_enabled();
 
+        #[cfg(not(target_os = "android"))]
         let notifier = Notifier::new(Some(ico_path));
+        #[cfg(target_os = "android")]
+        let notifier = Notifier::new(None);
         let tray = tray::setup(ctx, ICON_PNG, store.settings.language.tr());
 
         let (action_tx, action_rx) = channel::<NotifyAction>();
@@ -790,8 +820,13 @@ impl RemindersApp {
             settings_open: false,
             settings_tab: SettingsTab::All,
             toasts: Vec::new(),
+            #[cfg(not(target_os = "android"))]
             file_dialog: None,
+            #[cfg(not(target_os = "android"))]
             dialog_mode: None,
+            #[cfg(target_os = "android")]
+            android_dialog: None,
+            mobile_menu_open: false,
             now: Utc::now(),
             autostart_enabled,
             notifier,
@@ -829,6 +864,9 @@ impl RemindersApp {
             app.start_hidden = false;
         }
 
+        #[cfg(target_os = "android")]
+        crate::background::reschedule(&app.store);
+
         app
     }
 
@@ -864,6 +902,19 @@ impl RemindersApp {
             let message = self.tr().save_failed(&err.to_string());
             self.toast(ToastKind::Error, message);
         }
+        #[cfg(target_os = "android")]
+        crate::background::reschedule(&self.store);
+    }
+
+    fn dialog_open(&self) -> bool {
+        #[cfg(not(target_os = "android"))]
+        {
+            self.file_dialog.is_some()
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.android_dialog.is_some()
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -891,6 +942,16 @@ impl RemindersApp {
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(ViewportCommand::Focus);
+    }
+
+    fn handle_notify_action(&mut self, ctx: &Context, action: NotifyAction) {
+        match action {
+            NotifyAction::Open => self.show_window(ctx),
+            NotifyAction::Check(id) => {
+                self.now = Utc::now();
+                self.check_reminder(id);
+            }
+        }
     }
 
     /// Abre a janela ao notificar somente quando o app está incluído na entrega
@@ -936,6 +997,7 @@ impl RemindersApp {
     }
 
     fn open_new_editor(&mut self) {
+        self.mobile_menu_open = false;
         self.editor = Some(EditorState::new(self.now));
     }
 
@@ -948,6 +1010,7 @@ impl RemindersApp {
     // ----- calendário ---------------------------------------------------------
 
     fn open_new_event_editor(&mut self, date: NaiveDate) {
+        self.mobile_menu_open = false;
         self.event_editor = Some(EventEditorState::new(date));
     }
 
@@ -1123,106 +1186,160 @@ impl RemindersApp {
             return;
         }
         let name = format!("memori-calendar-{}.json", Local::now().format("%Y-%m-%d"));
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.calendar_export_dialog_title)
-            .default_file_name(&name)
-            .add_file_filter_extensions(tr.calendar_file_filter, vec!["json"])
-            .default_file_filter(tr.calendar_file_filter)
-            .add_save_extension(tr.json_file_type, "json")
-            .default_save_extension(tr.json_file_type)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::ExportCalendar);
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.save_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.calendar_export_dialog_title)
+                .default_file_name(&name)
+                .add_file_filter_extensions(tr.calendar_file_filter, vec!["json"])
+                .default_file_filter(tr.calendar_file_filter)
+                .add_save_extension(tr.json_file_type, "json")
+                .default_save_extension(tr.json_file_type)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::ExportCalendar);
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.save_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.mobile_menu_open = false;
+            let temp = android_temp_path(&name);
+            match calendar::export_events(
+                &temp,
+                &self.store.calendar_events,
+                Some(tr.calendar_title),
+            ) {
+                Ok(_) => {
+                    self.android_save(DialogMode::ExportCalendar, &name, "application/json", temp)
+                }
+                Err(err) => {
+                    let _ = std::fs::remove_file(&temp);
+                    let message = tr.calendar_export_failed(&err);
+                    self.toast(ToastKind::Error, message);
+                }
+            }
         }
     }
 
     fn begin_calendar_import_file(&mut self) {
-        let tr = self.tr();
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.calendar_import_dialog_title)
-            .add_file_filter_extensions(tr.calendar_file_filter, vec!["json", "ics"])
-            .default_file_filter(tr.calendar_file_filter)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::ImportCalendar);
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.pick_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let tr = self.tr();
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.calendar_import_dialog_title)
+                .add_file_filter_extensions(tr.calendar_file_filter, vec!["json", "ics"])
+                .default_file_filter(tr.calendar_file_filter)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::ImportCalendar);
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.pick_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.mobile_menu_open = false;
+            self.android_pick(DialogMode::ImportCalendar, "*/*");
         }
     }
 
     fn begin_event_image_pick(&mut self) {
         let tr = self.tr();
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.image_dialog_title)
-            .add_file_filter_extensions(tr.image_filter_name, vec!["png", "jpg", "jpeg"])
-            .default_file_filter(tr.image_filter_name)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::EventImage);
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.pick_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.image_dialog_title)
+                .add_file_filter_extensions(tr.image_filter_name, vec!["png", "jpg", "jpeg"])
+                .default_file_filter(tr.image_filter_name)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::EventImage);
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.pick_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let _ = tr;
+            self.android_pick(DialogMode::EventImage, "image/*");
         }
     }
 
     fn begin_event_sound_pick(&mut self) {
         let tr = self.tr();
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.sound_file_dialog_title)
-            .add_file_filter_extensions(
-                tr.sound_file_filter,
-                vec![
-                    "wav", "wave", "mp3", "ogg", "oga", "flac", "m4a", "aac", "wma", "opus", "mid",
-                    "midi",
-                ],
-            )
-            .default_file_filter(tr.sound_file_filter)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::EventSound);
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.pick_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.sound_file_dialog_title)
+                .add_file_filter_extensions(
+                    tr.sound_file_filter,
+                    vec![
+                        "wav", "wave", "mp3", "ogg", "oga", "flac", "m4a", "aac", "wma", "opus",
+                        "mid", "midi",
+                    ],
+                )
+                .default_file_filter(tr.sound_file_filter)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::EventSound);
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.pick_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let _ = tr;
+            self.android_pick(DialogMode::EventSound, "audio/*");
         }
     }
 
     fn begin_sound_pick(&mut self, kind: NotificationKind) {
         let tr = self.tr();
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.sound_file_dialog_title)
-            .add_file_filter_extensions(
-                tr.sound_file_filter,
-                vec![
-                    "wav", "wave", "mp3", "ogg", "oga", "flac", "m4a", "aac", "wma", "opus", "mid",
-                    "midi",
-                ],
-            )
-            .default_file_filter(tr.sound_file_filter)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::SoundFile(kind));
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.pick_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.sound_file_dialog_title)
+                .add_file_filter_extensions(
+                    tr.sound_file_filter,
+                    vec![
+                        "wav", "wave", "mp3", "ogg", "oga", "flac", "m4a", "aac", "wma", "opus",
+                        "mid", "midi",
+                    ],
+                )
+                .default_file_filter(tr.sound_file_filter)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::SoundFile(kind));
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.pick_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let _ = tr;
+            self.android_pick(DialogMode::SoundFile(kind), "audio/*");
         }
     }
 
@@ -1894,6 +2011,8 @@ impl RemindersApp {
         let title = reminder.title.clone();
         let next_due = reminder.next_due();
         self.reminder_popups.retain(|queued| queued.id != id);
+        #[cfg(target_os = "android")]
+        crate::android::cancel_notification(&id.to_string());
         self.persist();
         let tr = self.tr();
         let date_format = self.store.settings.date_format;
@@ -1945,6 +2064,8 @@ impl RemindersApp {
         };
         let removed = self.store.reminders.remove(position);
         self.reminder_popups.retain(|queued| queued.id != id);
+        #[cfg(target_os = "android")]
+        crate::android::cancel_notification(&id.to_string());
         self.persist();
         let message = self.tr().deleted_toast(&removed.title);
         self.toast(ToastKind::Info, message);
@@ -1952,8 +2073,8 @@ impl RemindersApp {
 
     fn open_link(&mut self, link: &str) {
         let url = link_url(link);
-        if let Err(err) = open::that(&url) {
-            let message = self.tr().open_link_failed(&err.to_string());
+        if let Err(err) = open_external(&url) {
+            let message = self.tr().open_link_failed(&err);
             self.toast(ToastKind::Error, message);
         }
     }
@@ -2179,40 +2300,67 @@ impl RemindersApp {
             storage::BackupScope::Reminders => "memori-reminders",
         };
         let name = format!("{prefix}-{}.json", Local::now().format("%Y-%m-%d"));
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.export_dialog_title)
-            .default_file_name(&name)
-            .add_file_filter_extensions(tr.backup_filter_name, vec!["json"])
-            .default_file_filter(tr.backup_filter_name)
-            .add_save_extension(tr.json_file_type, "json")
-            .default_save_extension(tr.json_file_type)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::Export(scope));
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.save_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.export_dialog_title)
+                .default_file_name(&name)
+                .add_file_filter_extensions(tr.backup_filter_name, vec!["json"])
+                .default_file_filter(tr.backup_filter_name)
+                .add_save_extension(tr.json_file_type, "json")
+                .default_save_extension(tr.json_file_type)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::Export(scope));
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.save_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.mobile_menu_open = false;
+            let temp = android_temp_path(&name);
+            match storage::export_backup(&self.store, &temp, scope) {
+                Ok(_) => {
+                    self.android_save(DialogMode::Export(scope), &name, "application/json", temp)
+                }
+                Err(err) => {
+                    let _ = std::fs::remove_file(&temp);
+                    let message = tr.export_failed(&err);
+                    self.toast(ToastKind::Error, message);
+                }
+            }
         }
     }
 
     fn begin_import(&mut self, scope: storage::BackupScope) {
         let tr = self.tr();
-        let dialog = FileDialog::new()
-            .id(Id::unique("reminders-file-dialog"))
-            .default_size([900.0, 620.0])
-            .min_size([680.0, 460.0])
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .title(tr.import_dialog_title)
-            .add_file_filter_extensions(tr.backup_filter_name, vec!["json"])
-            .default_file_filter(tr.backup_filter_name)
-            .labels(file_dialog_labels(tr));
-        self.file_dialog = Some(dialog);
-        self.dialog_mode = Some(DialogMode::Import(scope));
-        if let Some(dialog) = self.file_dialog.as_mut() {
-            dialog.pick_file();
+        #[cfg(not(target_os = "android"))]
+        {
+            let dialog = FileDialog::new()
+                .id(Id::unique("reminders-file-dialog"))
+                .default_size([900.0, 620.0])
+                .min_size([680.0, 460.0])
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .title(tr.import_dialog_title)
+                .add_file_filter_extensions(tr.backup_filter_name, vec!["json"])
+                .default_file_filter(tr.backup_filter_name)
+                .labels(file_dialog_labels(tr));
+            self.file_dialog = Some(dialog);
+            self.dialog_mode = Some(DialogMode::Import(scope));
+            if let Some(dialog) = self.file_dialog.as_mut() {
+                dialog.pick_file();
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let _ = tr;
+            self.mobile_menu_open = false;
+            self.android_pick(DialogMode::Import(scope), "*/*");
         }
     }
 
@@ -2589,14 +2737,14 @@ impl eframe::App for RemindersApp {
 
         // Ações clicadas diretamente nas notificações do sistema.
         while let Ok(action) = self.action_rx.try_recv() {
-            match action {
-                NotifyAction::Open => self.show_window(ctx),
-                NotifyAction::Check(id) => {
-                    self.now = Utc::now();
-                    self.check_reminder(id);
-                }
-            }
+            self.handle_notify_action(ctx, action);
         }
+        #[cfg(target_os = "android")]
+        while let Some(action) = crate::android::take_action() {
+            self.handle_notify_action(ctx, action);
+        }
+        #[cfg(target_os = "android")]
+        self.android_poll_dialog();
 
         self.process_remote_events();
         self.process_calendar_fetch();
@@ -2637,26 +2785,63 @@ impl eframe::App for RemindersApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut Frame) {
         self.now = Utc::now();
         let ctx = ui.ctx().clone();
+        let mobile = ui.available_width() < 760.0;
+        if !mobile {
+            self.mobile_menu_open = false;
+        }
 
-        egui::Panel::left("sidebar-panel")
-            .exact_size(286.0)
-            .resizable(false)
-            .show_separator_line(true)
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::p().sidebar)
-                    .inner_margin(Margin::symmetric(18, 20)),
-            )
-            .show(ui, |ui| self.sidebar(ui));
+        let mobile_now = ctx.content_rect().width() < 760.0;
+        if mobile_now {
+            egui::Panel::top("mobile-topbar")
+                .exact_size(52.0)
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(
+                    egui::Frame::new()
+                        .fill(theme::p().sidebar)
+                        .inner_margin(Margin::symmetric(12, 8))
+                        .stroke(Stroke::new(1.0, theme::p().border)),
+                )
+                .show(ui, |ui| self.mobile_topbar(ui));
+        } else {
+            egui::Panel::left("sidebar-panel")
+                .exact_size(286.0)
+                .resizable(false)
+                .show_separator_line(true)
+                .frame(
+                    egui::Frame::new()
+                        .fill(theme::p().sidebar)
+                        .inner_margin(Margin::symmetric(18, 20)),
+                )
+                .show(ui, |ui| self.sidebar(ui));
+        }
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::p().bg).inner_margin(Margin {
+        let mobile_margin = if mobile_now {
+            Margin {
+                left: 14,
+                right: 14,
+                top: 14,
+                bottom: 14,
+            }
+        } else {
+            Margin {
                 left: 32,
                 right: 32,
                 top: 26,
                 bottom: 22,
-            }))
+            }
+        };
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::p().bg)
+                    .inner_margin(mobile_margin),
+            )
             .show(ui, |ui| self.main_area(ui));
+
+        if mobile_now && self.mobile_menu_open {
+            self.mobile_drawer_ui(&ctx);
+        }
 
         self.editor_modal(&ctx);
         self.event_editor_modal(&ctx);
@@ -2671,6 +2856,7 @@ impl eframe::App for RemindersApp {
         self.event_popup_modal(&ctx);
         self.reminder_popup_modal(&ctx);
         self.free_game_popup_modal(&ctx);
+        #[cfg(not(target_os = "android"))]
         self.file_dialog_ui(&ctx);
         self.toasts_ui(&ctx);
 
@@ -2684,6 +2870,101 @@ impl eframe::App for RemindersApp {
 // ---------------------------------------------------------------------------
 
 impl RemindersApp {
+    fn mobile_topbar(&mut self, ui: &mut Ui) {
+        let tr = self.tr();
+        ui.horizontal_centered(|ui| {
+            if mobile_menu_button(ui) {
+                self.mobile_menu_open = !self.mobile_menu_open;
+            }
+            ui.add_space(4.0);
+            if let Some(texture) = self.icon_texture.clone() {
+                widgets::app_mark_framed(
+                    ui,
+                    &texture,
+                    30.0,
+                    theme::p().surface_3,
+                    Some(theme::p().border_strong),
+                );
+            }
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new("Memori")
+                    .font(theme::semibold(17.0))
+                    .color(theme::p().text),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new(tr.app_tagline)
+                        .font(theme::regular(11.0))
+                        .color(theme::p().muted),
+                );
+            });
+        });
+    }
+
+    fn mobile_drawer_ui(&mut self, ctx: &Context) {
+        let screen = ctx.content_rect();
+        let top = screen.top() + 52.0;
+        let height = (screen.height() - 52.0).max(120.0);
+        let drawer_w = (screen.width() * 0.84)
+            .clamp(250.0, 330.0)
+            .min((screen.width() - 20.0).max(200.0));
+        let mut close = ctx.input(|i| i.key_pressed(Key::Escape));
+
+        let backdrop = egui::Area::new(Id::unique("mobile-backdrop"))
+            .order(Order::Foreground)
+            .fixed_pos(pos2(screen.left(), top))
+            .show(ctx, |ui| {
+                let (rect, response) =
+                    ui.allocate_exact_size(vec2(screen.width(), height), Sense::click());
+                let alpha = if theme::p().dark { 150 } else { 90 };
+                ui.painter()
+                    .rect_filled(rect, 0.0, Color32::from_black_alpha(alpha));
+                response
+            });
+        if backdrop.inner.clicked() {
+            if let Some(pos) = backdrop.inner.interact_pointer_pos() {
+                if pos.x > screen.left() + drawer_w {
+                    close = true;
+                }
+            }
+        }
+
+        let view_before = self.view;
+        let filter_before = self.filter;
+        let settings_before = self.settings_open;
+        let content_w = drawer_w - 36.0;
+        let content_h = (height - 40.0).max(140.0);
+        egui::Area::new(Id::unique("mobile-drawer"))
+            .order(Order::Foreground)
+            .fixed_pos(pos2(screen.left(), top))
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(theme::p().sidebar)
+                    .inner_margin(Margin::symmetric(18, 20))
+                    .stroke(Stroke::new(1.0, theme::p().border))
+                    .show(ui, |ui| {
+                        ui.allocate_ui_with_layout(
+                            vec2(content_w, content_h),
+                            Layout::top_down(Align::Min),
+                            |ui| {
+                                ui.set_min_size(vec2(content_w, content_h));
+                                ui.set_max_size(vec2(content_w, content_h));
+                                self.sidebar(ui);
+                            },
+                        );
+                    });
+            });
+
+        if close
+            || self.view != view_before
+            || self.filter != filter_before
+            || (!settings_before && self.settings_open)
+        {
+            self.mobile_menu_open = false;
+        }
+    }
+
     fn sidebar(&mut self, ui: &mut Ui) {
         let tr = self.tr();
         let mut menu_import: Option<storage::BackupScope> = None;
@@ -2727,6 +3008,7 @@ impl RemindersApp {
                     if settings_clicked {
                         self.settings_open = true;
                         self.settings_tab = SettingsTab::All;
+                        self.mobile_menu_open = false;
                     }
                     let dots = widgets::three_dots_button(ui, ButtonKind::Secondary, dots_size)
                         .on_hover_text(tr.menu_more_actions);
@@ -3110,17 +3392,28 @@ impl RemindersApp {
         // (All, Overdue, Active e Paused).
         if total > 0 {
             ui.add_space(12.0);
-            ui.add(
-                egui::TextEdit::singleline(&mut self.search)
-                    .hint_text(
-                        RichText::new(format!("🔍  {}", tr.search_hint))
-                            .font(theme::regular(13.5))
-                            .color(theme::p().faint),
-                    )
-                    .font(theme::regular(13.5))
-                    .text_color(theme::p().text)
-                    .desired_width(f32::INFINITY)
-                    .frame(widgets::input_frame()),
+            let id = crate::ime::next_id(ui);
+            let pending =
+                crate::ime::before(ui, id, &mut self.search, crate::ime::FieldKind::Search);
+            let mut output = egui::TextEdit::singleline(&mut self.search)
+                .id(id)
+                .hint_text(
+                    RichText::new(format!("🔍  {}", tr.search_hint))
+                        .font(theme::regular(13.5))
+                        .color(theme::p().faint),
+                )
+                .font(theme::regular(13.5))
+                .text_color(theme::p().text)
+                .desired_width(f32::INFINITY)
+                .frame(widgets::input_frame())
+                .show(ui);
+            crate::ime::after(
+                ui,
+                id,
+                &self.search,
+                crate::ime::FieldKind::Search,
+                &mut output,
+                pending,
             );
         }
 
@@ -3248,75 +3541,89 @@ impl RemindersApp {
         // Cabeçalho
         let mut month_button_rect: Option<Rect> = None;
         let mut suppress_calendar_click = false;
-        ui.horizontal(|ui| {
+        let mobile_header = is_mobile_ui(ctx);
+        let mut header_controls = |ui: &mut Ui| {
+            if widgets::button_sized(
+                ui,
+                &format!("+  {}", tr.new_event),
+                ButtonKind::Primary,
+                38.0,
+                13.0,
+            )
+            .clicked()
+            {
+                self.calendar_picker_open = false;
+                self.open_new_event_editor(self.selected_date);
+            }
+            ui.add_space(6.0);
+            if widgets::button_sized(ui, tr.calendar_today, ButtonKind::Secondary, 38.0, 13.0)
+                .clicked()
+            {
+                let now = Local::now().date_naive();
+                self.selected_date = now;
+                self.calendar_year = now.year();
+                self.calendar_month = now.month();
+                self.calendar_picker_open = false;
+            }
+            ui.add_space(8.0);
+            if widgets::icon_button(ui, "›", ButtonKind::Ghost, 34.0)
+                .on_hover_text(tr.next_month_hint)
+                .clicked()
+            {
+                if self.calendar_month == 12 {
+                    self.calendar_month = 1;
+                    self.calendar_year += 1;
+                } else {
+                    self.calendar_month += 1;
+                }
+                self.calendar_picker_open = false;
+            }
+            let month_response = month_year_button(
+                ui,
+                &tr.month_name_cap(self.calendar_month),
+                self.calendar_year,
+                year_anim,
+            )
+            .on_hover_text(tr.month_picker_hint);
+            if month_response.clicked() {
+                self.calendar_picker_open = !self.calendar_picker_open;
+                self.calendar_picker_year = self.calendar_year;
+                self.calendar_picker_transition = None;
+            }
+            month_button_rect = Some(month_response.rect);
+            if widgets::icon_button(ui, "‹", ButtonKind::Ghost, 34.0)
+                .on_hover_text(tr.prev_month_hint)
+                .clicked()
+            {
+                if self.calendar_month == 1 {
+                    self.calendar_month = 12;
+                    self.calendar_year -= 1;
+                } else {
+                    self.calendar_month -= 1;
+                }
+                self.calendar_picker_open = false;
+            }
+        };
+        if mobile_header {
             ui.label(
                 RichText::new(tr.calendar_title)
                     .font(theme::bold(25.0))
                     .color(theme::p().text),
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::button_sized(
-                    ui,
-                    &format!("+  {}", tr.new_event),
-                    ButtonKind::Primary,
-                    38.0,
-                    13.0,
-                )
-                .clicked()
-                {
-                    self.calendar_picker_open = false;
-                    self.open_new_event_editor(self.selected_date);
-                }
-                ui.add_space(6.0);
-                if widgets::button_sized(ui, tr.calendar_today, ButtonKind::Secondary, 38.0, 13.0)
-                    .clicked()
-                {
-                    let now = Local::now().date_naive();
-                    self.selected_date = now;
-                    self.calendar_year = now.year();
-                    self.calendar_month = now.month();
-                    self.calendar_picker_open = false;
-                }
-                ui.add_space(8.0);
-                if widgets::icon_button(ui, "›", ButtonKind::Ghost, 34.0)
-                    .on_hover_text(tr.next_month_hint)
-                    .clicked()
-                {
-                    if self.calendar_month == 12 {
-                        self.calendar_month = 1;
-                        self.calendar_year += 1;
-                    } else {
-                        self.calendar_month += 1;
-                    }
-                    self.calendar_picker_open = false;
-                }
-                let month_response = month_year_button(
-                    ui,
-                    &tr.month_name_cap(self.calendar_month),
-                    self.calendar_year,
-                    year_anim,
-                )
-                .on_hover_text(tr.month_picker_hint);
-                if month_response.clicked() {
-                    self.calendar_picker_open = !self.calendar_picker_open;
-                    self.calendar_picker_year = self.calendar_year;
-                    self.calendar_picker_transition = None;
-                }
-                month_button_rect = Some(month_response.rect);
-                if widgets::icon_button(ui, "‹", ButtonKind::Ghost, 34.0)
-                    .on_hover_text(tr.prev_month_hint)
-                    .clicked()
-                {
-                    if self.calendar_month == 1 {
-                        self.calendar_month = 12;
-                        self.calendar_year -= 1;
-                    } else {
-                        self.calendar_month -= 1;
-                    }
-                    self.calendar_picker_open = false;
-                }
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| header_controls(ui));
+        } else {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(tr.calendar_title)
+                        .font(theme::bold(25.0))
+                        .color(theme::p().text),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    header_controls(ui)
+                });
             });
-        });
+        }
         ui.add_space(3.0);
         ui.add(
             Label::new(
@@ -3331,7 +3638,7 @@ impl RemindersApp {
             if self.settings_open
                 || self.editor.is_some()
                 || self.event_editor.is_some()
-                || self.file_dialog.is_some()
+                || self.dialog_open()
             {
                 self.calendar_picker_open = false;
                 self.calendar_picker_transition = None;
@@ -3482,20 +3789,31 @@ impl RemindersApp {
         let month = self.calendar_month;
         let selected_date = self.selected_date;
         let available = ui.available_width();
-        let panel_width = 300.0;
-        let gap = 20.0;
-        let grid_width = (available - panel_width - gap).max(380.0);
-        let cell_gap = 5.0;
-        let cell_width = ((grid_width - cell_gap * 6.0) / 7.0).floor().max(36.0);
-        let cell_height = 76.0;
+        let stacked = available < 720.0;
+        let panel_width = if stacked { available } else { 300.0 };
+        let gap = if stacked { 0.0 } else { 20.0 };
+        let grid_width = if stacked {
+            available
+        } else {
+            (available - panel_width - gap).max(380.0)
+        };
+        let cell_gap = if stacked { 4.0 } else { 5.0 };
+        let cell_width = ((grid_width - cell_gap * 6.0) / 7.0).floor().max(30.0);
+        let cell_height = if stacked { 62.0 } else { 76.0 };
         let grid_height = 22.0 + 4.0 + 6.0 * (cell_height + cell_gap);
+        let panel_height = if stacked { 280.0 } else { grid_height };
 
         let mut clicked_date: Option<NaiveDate> = None;
         let mut new_event_date: Option<NaiveDate> = None;
         let mut card_action: Option<CardAction> = None;
         let mut grid_rect = Rect::NOTHING;
 
-        ui.horizontal_top(|ui| {
+        let row_layout = if stacked {
+            Layout::top_down(Align::Min)
+        } else {
+            Layout::left_to_right(Align::Min)
+        };
+        ui.with_layout(row_layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let grid_response = ui.scope(|ui| {
                 if let Some((_, _, eased)) = year_anim {
@@ -3712,7 +4030,7 @@ impl RemindersApp {
                 );
             }
 
-            ui.add_space(gap);
+            ui.add_space(if stacked { 12.0 } else { gap });
 
             let day_events: Vec<CalendarEvent> = self
                 .store
@@ -3721,12 +4039,12 @@ impl RemindersApp {
                 .cloned()
                 .collect();
             ui.allocate_ui_with_layout(
-                vec2(panel_width, grid_height),
+                vec2(panel_width, panel_height),
                 Layout::top_down(Align::Min),
                 |ui| {
                     ui.set_width(panel_width);
-                    ui.set_min_height(grid_height);
-                    ui.set_max_height(grid_height);
+                    ui.set_min_height(panel_height);
+                    ui.set_max_height(panel_height);
                     ui.label(
                         RichText::new(tr.format_date_long_with(selected_date, date_format))
                             .font(theme::semibold(15.0))
@@ -4116,33 +4434,49 @@ impl RemindersApp {
         let today = Local::now().date_naive();
         let total_events = self.store.calendar_events.len();
 
-        ui.horizontal(|ui| {
+        let mut event_header_controls = |ui: &mut Ui| {
+            if widgets::button_sized(
+                ui,
+                &format!("+  {}", tr.new_event),
+                ButtonKind::Primary,
+                38.0,
+                13.0,
+            )
+            .clicked()
+            {
+                self.open_new_event_editor(today);
+            }
+            widgets::chip(
+                ui,
+                &format!("📌  {}", tr.events_count(total_events)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
+        };
+        if is_mobile_ui(ctx) {
             ui.label(
                 RichText::new(tr.events_title)
                     .font(theme::bold(25.0))
                     .color(theme::p().text),
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::button_sized(
-                    ui,
-                    &format!("+  {}", tr.new_event),
-                    ButtonKind::Primary,
-                    38.0,
-                    13.0,
-                )
-                .clicked()
-                {
-                    self.open_new_event_editor(today);
-                }
-                widgets::chip(
-                    ui,
-                    &format!("📌  {}", tr.events_count(total_events)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
-                );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                event_header_controls(ui)
             });
-        });
+        } else {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(tr.events_title)
+                        .font(theme::bold(25.0))
+                        .color(theme::p().text),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    event_header_controls(ui)
+                });
+            });
+        }
         ui.add_space(3.0);
         ui.add(
             Label::new(
@@ -4338,37 +4672,53 @@ impl RemindersApp {
         let mut open_link: Option<String> = None;
         let mut remove_id: Option<Uuid> = None;
 
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(tr.history_title)
-                        .font(theme::bold(25.0))
-                        .color(theme::p().text),
-                );
+        let mut history_header_controls = |ui: &mut Ui| {
+            if total == 0 {
+                widgets::button_disabled(ui, &format!("🗑  {}", tr.history_clear), 38.0, 13.0);
+            } else if widgets::button_sized(
+                ui,
+                &format!("🗑  {}", tr.history_clear),
+                ButtonKind::DangerGhost,
+                38.0,
+                13.0,
+            )
+            .clicked()
+            {
+                clear_clicked = true;
+            }
+            widgets::chip(
+                ui,
+                &format!("🕘  {}", tr.history_count(total)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
+        };
+        if is_mobile_ui(ctx) {
+            ui.label(
+                RichText::new(tr.history_title)
+                    .font(theme::bold(25.0))
+                    .color(theme::p().text),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                history_header_controls(ui)
             });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if total == 0 {
-                    widgets::button_disabled(ui, &format!("🗑  {}", tr.history_clear), 38.0, 13.0);
-                } else if widgets::button_sized(
-                    ui,
-                    &format!("🗑  {}", tr.history_clear),
-                    ButtonKind::DangerGhost,
-                    38.0,
-                    13.0,
-                )
-                .clicked()
-                {
-                    clear_clicked = true;
-                }
-                widgets::chip(
-                    ui,
-                    &format!("🕘  {}", tr.history_count(total)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
-                );
+        } else {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(tr.history_title)
+                            .font(theme::bold(25.0))
+                            .color(theme::p().text),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    history_header_controls(ui)
+                });
             });
-        });
+        }
         ui.add_space(3.0);
         ui.add(
             Label::new(
@@ -4705,56 +5055,81 @@ impl RemindersApp {
         let mut refresh = false;
         let mut open_url: Option<String> = None;
 
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(tr.free_games_title)
-                        .font(theme::bold(25.0))
-                        .color(theme::p().text),
+        let mut free_games_header_controls = |ui: &mut Ui| {
+            let label = if self.free_games_fetching {
+                tr.free_games_refreshing
+            } else {
+                tr.free_games_refresh
+            };
+            if widgets::button_sized(
+                ui,
+                &format!("🔄  {label}"),
+                ButtonKind::Secondary,
+                38.0,
+                13.0,
+            )
+            .clicked()
+                && !self.free_games_fetching
+            {
+                refresh = true;
+            }
+            widgets::chip(
+                ui,
+                &format!("🎁  {}", tr.free_games_active_count(active_count)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
+            if filters_active {
+                widgets::chip(
+                    ui,
+                    &format!("⚙  {}", tr.free_games_filters_active),
+                    theme::p().accent_hover,
+                    theme::accent_soft(),
+                    Some(theme::alpha(theme::p().accent, 70)),
                 );
-                ui.add_space(2.0);
-                ui.label(
+            }
+        };
+        if is_mobile_ui(ctx) {
+            ui.label(
+                RichText::new(tr.free_games_title)
+                    .font(theme::bold(25.0))
+                    .color(theme::p().text),
+            );
+            ui.add_space(2.0);
+            ui.add(
+                Label::new(
                     RichText::new(tr.free_games_subtitle)
                         .font(theme::regular(13.5))
                         .color(theme::p().muted),
-                );
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let label = if self.free_games_fetching {
-                    tr.free_games_refreshing
-                } else {
-                    tr.free_games_refresh
-                };
-                if widgets::button_sized(
-                    ui,
-                    &format!("🔄  {label}"),
-                    ButtonKind::Secondary,
-                    38.0,
-                    13.0,
                 )
-                .clicked()
-                    && !self.free_games_fetching
-                {
-                    refresh = true;
-                }
-                widgets::chip(
-                    ui,
-                    &format!("🎁  {}", tr.free_games_active_count(active_count)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
-                );
-                if filters_active {
-                    widgets::chip(
-                        ui,
-                        &format!("⚙  {}", tr.free_games_filters_active),
-                        theme::p().accent_hover,
-                        theme::accent_soft(),
-                        Some(theme::alpha(theme::p().accent, 70)),
-                    );
-                }
+                .wrap(),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                free_games_header_controls(ui)
             });
-        });
+        } else {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(tr.free_games_title)
+                            .font(theme::bold(25.0))
+                            .color(theme::p().text),
+                    );
+                    ui.add_space(2.0);
+                    ui.label(
+                        RichText::new(tr.free_games_subtitle)
+                            .font(theme::regular(13.5))
+                            .color(theme::p().muted),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    free_games_header_controls(ui)
+                });
+            });
+        }
 
         ui.add_space(14.0);
 
@@ -5812,6 +6187,46 @@ fn multi_free_game_card_ui(
 // Modais
 // ---------------------------------------------------------------------------
 
+fn modal_width(ctx: &Context, max: f32) -> f32 {
+    (ctx.content_rect().width() - 40.0).clamp(240.0, max)
+}
+
+fn mobile_menu_button(ui: &mut Ui) -> bool {
+    let size = 34.0;
+    let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+    let bg = if response.is_pointer_button_down_on() || response.hovered() {
+        theme::p().surface_3
+    } else {
+        theme::p().surface_2
+    };
+    ui.painter().rect_filled(rect, theme::rounded(10), bg);
+    ui.painter().rect_stroke(
+        rect,
+        theme::rounded(10),
+        Stroke::new(
+            1.0,
+            if response.hovered() {
+                theme::p().border_strong
+            } else {
+                theme::p().border
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    let painter = ui.painter();
+    let color = theme::p().text;
+    let cx = rect.center().x;
+    let w = 15.0;
+    for offset in [-5.0, 0.0, 5.0] {
+        let y = rect.center().y + offset;
+        painter.line_segment(
+            [pos2(cx - w / 2.0, y), pos2(cx + w / 2.0, y)],
+            Stroke::new(1.8, color),
+        );
+    }
+    response.clicked()
+}
+
 fn modal_frame() -> egui::Frame {
     egui::Frame::new()
         .fill(theme::p().surface)
@@ -5851,7 +6266,7 @@ fn modal_title(ui: &mut Ui, title: &str, subtitle: &str) {
 
 impl RemindersApp {
     fn editor_modal(&mut self, ctx: &Context) {
-        if self.file_dialog.is_some() {
+        if self.dialog_open() {
             return;
         }
         let now = self.now;
@@ -5871,7 +6286,7 @@ impl RemindersApp {
                 .frame(modal_frame())
                 .backdrop_color(theme::p().backdrop)
                 .show(ctx, |ui| {
-                    ui.set_width(540.0);
+                    ui.set_width(modal_width(ctx, 540.0));
                     if is_new {
                         modal_title(ui, tr.editor_new_title, tr.editor_new_subtitle);
                     } else {
@@ -6144,6 +6559,7 @@ impl RemindersApp {
                             {
                                 close = true;
                             }
+                            #[cfg(not(target_os = "android"))]
                             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                 ui.label(
                                     RichText::new(tr.esc_cancel)
@@ -6187,7 +6603,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(modal_width(ctx, 420.0));
                 ui.label(
                     RichText::new("🗑")
                         .font(theme::bold(30.0))
@@ -6282,7 +6698,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(470.0);
+                ui.set_width(modal_width(ctx, 470.0));
                 modal_title(ui, tr.import_title, tr.import_subtitle);
 
                 egui::Frame::new()
@@ -6393,7 +6809,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(470.0);
+                ui.set_width(modal_width(ctx, 470.0));
                 modal_title(ui, tr.calendar_import_title, tr.calendar_import_subtitle);
 
                 egui::Frame::new()
@@ -6499,7 +6915,7 @@ impl RemindersApp {
     }
 
     fn event_editor_modal(&mut self, ctx: &Context) {
-        if self.file_dialog.is_some() {
+        if self.dialog_open() {
             return;
         }
         let Some(mut editor) = self.event_editor.take() else {
@@ -6525,7 +6941,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(540.0);
+                ui.set_width(modal_width(ctx, 540.0));
                 if is_new {
                     modal_title(ui, tr.event_editor_new_title, tr.event_editor_new_subtitle);
                 } else {
@@ -6897,6 +7313,7 @@ impl RemindersApp {
                         {
                             close = true;
                         }
+                        #[cfg(not(target_os = "android"))]
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             ui.label(
                                 RichText::new(tr.esc_cancel)
@@ -6963,7 +7380,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(modal_width(ctx, 420.0));
                 ui.label(
                     RichText::new("🗑")
                         .font(theme::bold(30.0))
@@ -7040,7 +7457,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(430.0);
+                ui.set_width(modal_width(ctx, 430.0));
                 ui.label(
                     RichText::new("📅")
                         .font(theme::bold(28.0))
@@ -7104,7 +7521,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(modal_width(ctx, 420.0));
                 ui.label(
                     RichText::new("🕘")
                         .font(theme::bold(30.0))
@@ -7162,7 +7579,7 @@ impl RemindersApp {
     }
 
     fn event_popup_modal(&mut self, ctx: &Context) {
-        if self.file_dialog.is_some()
+        if self.dialog_open()
             || self.editor.is_some()
             || self.event_editor.is_some()
             || self.pending_popups() > 1
@@ -7199,7 +7616,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(480.0);
+                ui.set_width(modal_width(ctx, 480.0));
                 let hero_width = ui.available_width();
                 if let Some(texture) = &texture {
                     draw_cover_image(ui, texture, vec2(hero_width, 220.0));
@@ -7292,7 +7709,7 @@ impl RemindersApp {
     }
 
     fn reminder_popup_modal(&mut self, ctx: &Context) {
-        if self.file_dialog.is_some()
+        if self.dialog_open()
             || self.editor.is_some()
             || self.event_editor.is_some()
             || self.settings_open
@@ -7323,7 +7740,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(480.0);
+                ui.set_width(modal_width(ctx, 480.0));
                 notification_thumb_ui(
                     ui,
                     None,
@@ -7448,7 +7865,7 @@ impl RemindersApp {
     }
 
     fn free_game_popup_modal(&mut self, ctx: &Context) {
-        if self.file_dialog.is_some()
+        if self.dialog_open()
             || self.editor.is_some()
             || self.event_editor.is_some()
             || self.settings_open
@@ -7483,7 +7900,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(480.0);
+                ui.set_width(modal_width(ctx, 480.0));
                 free_game_cover_ui(
                     ui,
                     cover.as_ref(),
@@ -7617,7 +8034,7 @@ impl RemindersApp {
         self.reminder_popups
             .retain(|item| existing_reminders.contains(&item.id));
 
-        if self.file_dialog.is_some()
+        if self.dialog_open()
             || self.editor.is_some()
             || self.event_editor.is_some()
             || self.settings_open
@@ -7698,7 +8115,7 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(500.0);
+                ui.set_width(modal_width(ctx, 500.0));
                 ui.horizontal(|ui| {
                     let palette = theme::p();
                     let (badge_rect, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
@@ -7860,13 +8277,15 @@ impl RemindersApp {
     }
 
     fn settings_modal(&mut self, ctx: &Context) {
-        if !self.settings_open || self.file_dialog.is_some() {
+        if !self.settings_open || self.dialog_open() {
             return;
         }
 
         let tr = self.tr();
         let mut close = false;
+        #[cfg(not(target_os = "android"))]
         let mut new_autostart: Option<bool> = None;
+        #[cfg(not(target_os = "android"))]
         let mut new_close_to_tray: Option<bool> = None;
         let mut new_theme: Option<ThemeMode> = None;
         let mut theme_mode = self.store.settings.theme;
@@ -7886,7 +8305,9 @@ impl RemindersApp {
         let mut notification_sounds = self.store.settings.notification_sounds.clone();
         let mut notification_delivery = self.store.settings.notification_delivery;
         let mut new_notification_delivery: Option<NotificationDelivery> = None;
+        #[cfg(not(target_os = "android"))]
         let show_window_on_notify = self.store.settings.show_window_on_notify;
+        #[cfg(not(target_os = "android"))]
         let mut new_show_window_on_notify: Option<bool> = None;
         let mut pick_sound: Option<NotificationKind> = None;
         let mut remote_help = self.remote_help;
@@ -7895,8 +8316,11 @@ impl RemindersApp {
         let mut do_import: Option<storage::BackupScope> = None;
         let mut open_repo = false;
 
+        #[cfg(not(target_os = "android"))]
         let tray_available = self.tray.is_some();
+        #[cfg(not(target_os = "android"))]
         let autostart_enabled = self.autostart_enabled;
+        #[cfg(not(target_os = "android"))]
         let close_to_tray = self.store.settings.close_to_tray && tray_available;
         let data_path = self.data_path.clone();
         let remote_testing = self.remote_testing;
@@ -7911,8 +8335,8 @@ impl RemindersApp {
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(560.0);
-                modal_title(ui, tr.settings_title, tr.settings_subtitle);
+                ui.set_width(modal_width(ctx, 560.0));
+                modal_title(ui, tr.settings_title, tr.settings_subtitle_platform());
 
                 ui.add_space(12.0);
                 ui.horizontal_wrapped(|ui| {
@@ -7944,35 +8368,39 @@ impl RemindersApp {
                     .show(ui, |ui| {
                         ui.set_max_width((ui.available_width() - 14.0).max(120.0));
                         if show_app {
-                            widgets::section_label(ui, tr.section_startup);
-                            ui.add_space(4.0);
+                            #[cfg(not(target_os = "android"))]
+                            {
+                                widgets::section_label(ui, tr.section_startup);
+                                ui.add_space(4.0);
 
-                            setting_row(ui, tr.autostart_title, tr.autostart_desc, |ui| {
-                                let mut value = autostart_enabled;
-                                if widgets::toggle(ui, &mut value, tr.autostart_title).changed() {
-                                    new_autostart = Some(value);
-                                }
-                            });
+                                setting_row(ui, tr.autostart_title, tr.autostart_desc, |ui| {
+                                    let mut value = autostart_enabled;
+                                    if widgets::toggle(ui, &mut value, tr.autostart_title).changed()
+                                    {
+                                        new_autostart = Some(value);
+                                    }
+                                });
 
-                            ui.add_space(8.0);
-                            let close_desc = if tray_available {
-                                tr.close_to_tray_desc
-                            } else {
-                                tr.close_to_tray_desc_no_tray
-                            };
-                            setting_row(ui, tr.close_to_tray_title, close_desc, |ui| {
-                                let mut value = close_to_tray;
-                                let response =
-                                    widgets::toggle(ui, &mut value, tr.close_to_tray_title);
-                                if response.changed() && tray_available {
-                                    new_close_to_tray = Some(value);
-                                }
-                                if !tray_available {
-                                    response.on_hover_text(tr.tray_unavailable_tip);
-                                }
-                            });
+                                ui.add_space(8.0);
+                                let close_desc = if tray_available {
+                                    tr.close_to_tray_desc
+                                } else {
+                                    tr.close_to_tray_desc_no_tray
+                                };
+                                setting_row(ui, tr.close_to_tray_title, close_desc, |ui| {
+                                    let mut value = close_to_tray;
+                                    let response =
+                                        widgets::toggle(ui, &mut value, tr.close_to_tray_title);
+                                    if response.changed() && tray_available {
+                                        new_close_to_tray = Some(value);
+                                    }
+                                    if !tray_available {
+                                        response.on_hover_text(tr.tray_unavailable_tip);
+                                    }
+                                });
 
-                            ui.add_space(18.0);
+                                ui.add_space(18.0);
+                            }
                             widgets::section_label(ui, tr.section_notification_delivery);
                             ui.add_space(4.0);
                             egui::Frame::new()
@@ -7989,7 +8417,7 @@ impl RemindersApp {
                                     );
                                     ui.add(
                                         Label::new(
-                                            RichText::new(tr.notification_delivery_desc)
+                                            RichText::new(tr.notification_delivery_desc_platform())
                                                 .font(theme::regular(12.0))
                                                 .color(theme::p().muted),
                                         )
@@ -8007,7 +8435,7 @@ impl RemindersApp {
                                                     tr.notification_delivery_both
                                                 }
                                                 NotificationDelivery::System => {
-                                                    tr.notification_delivery_system
+                                                    tr.notification_delivery_system_platform()
                                                 }
                                                 NotificationDelivery::App => {
                                                     tr.notification_delivery_app
@@ -8025,29 +8453,32 @@ impl RemindersApp {
                                     }
                                 });
 
-                            ui.add_space(8.0);
-                            let open_enabled = notification_delivery.includes_app();
-                            let open_desc = if open_enabled {
-                                tr.notification_open_desc
-                            } else {
-                                tr.notification_open_unavailable
-                            };
-                            setting_row(ui, tr.notification_open_title, open_desc, |ui| {
-                                let mut value =
-                                    show_window_on_notify && notification_delivery.includes_app();
-                                let response = widgets::toggle_enabled(
-                                    ui,
-                                    &mut value,
-                                    open_enabled,
-                                    tr.notification_open_title,
-                                );
-                                if response.changed() && open_enabled {
-                                    new_show_window_on_notify = Some(value);
-                                }
-                                if !open_enabled {
-                                    response.on_hover_text(tr.notification_open_unavailable);
-                                }
-                            });
+                            #[cfg(not(target_os = "android"))]
+                            {
+                                ui.add_space(8.0);
+                                let open_enabled = notification_delivery.includes_app();
+                                let open_desc = if open_enabled {
+                                    tr.notification_open_desc
+                                } else {
+                                    tr.notification_open_unavailable
+                                };
+                                setting_row(ui, tr.notification_open_title, open_desc, |ui| {
+                                    let mut value = show_window_on_notify
+                                        && notification_delivery.includes_app();
+                                    let response = widgets::toggle_enabled(
+                                        ui,
+                                        &mut value,
+                                        open_enabled,
+                                        tr.notification_open_title,
+                                    );
+                                    if response.changed() && open_enabled {
+                                        new_show_window_on_notify = Some(value);
+                                    }
+                                    if !open_enabled {
+                                        response.on_hover_text(tr.notification_open_unavailable);
+                                    }
+                                });
+                            }
                         }
 
                         if show_app {
@@ -8107,7 +8538,7 @@ impl RemindersApp {
                                     );
                                     ui.add(
                                         Label::new(
-                                            RichText::new(tr.language_desc)
+                                            RichText::new(tr.language_desc_platform())
                                                 .font(theme::regular(12.0))
                                                 .color(theme::p().muted),
                                         )
@@ -8387,7 +8818,7 @@ impl RemindersApp {
                             ui.add_space(4.0);
                             ui.add(
                                 Label::new(
-                                    RichText::new(tr.sounds_desc)
+                                    RichText::new(tr.sounds_desc_platform())
                                         .font(theme::regular(12.0))
                                         .color(theme::p().muted),
                                 )
@@ -8509,7 +8940,7 @@ impl RemindersApp {
                                     ui.add_space(10.0);
                                     ui.add(
                                         Label::new(
-                                            RichText::new(tr.sound_file_hint)
+                                            RichText::new(tr.sound_file_hint_platform())
                                                 .font(theme::regular(11.5))
                                                 .color(theme::p().muted),
                                         )
@@ -8660,7 +9091,7 @@ impl RemindersApp {
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     ui.label(
-                                        RichText::new(tr.data_location)
+                                        RichText::new(tr.data_location_platform())
                                             .font(theme::regular(12.5))
                                             .color(theme::p().muted),
                                     );
@@ -8717,7 +9148,7 @@ impl RemindersApp {
                                     ui.add_space(4.0);
                                     ui.add(
                                         Label::new(
-                                            RichText::new(tr.backup_hint)
+                                            RichText::new(tr.backup_hint_platform())
                                                 .font(theme::regular(12.0))
                                                 .color(theme::p().muted),
                                         )
@@ -8804,9 +9235,11 @@ impl RemindersApp {
                 self.persist();
             }
         }
+        #[cfg(not(target_os = "android"))]
         if let Some(value) = new_autostart {
             self.apply_autostart(value);
         }
+        #[cfg(not(target_os = "android"))]
         if let Some(value) = new_close_to_tray {
             self.apply_close_to_tray(value);
         }
@@ -8849,6 +9282,7 @@ impl RemindersApp {
                 self.persist();
             }
         }
+        #[cfg(not(target_os = "android"))]
         if let Some(value) = new_show_window_on_notify {
             let can_open = self.store.settings.notification_delivery.includes_app();
             let next = value && can_open;
@@ -8899,10 +9333,112 @@ impl RemindersApp {
             self.begin_import(scope);
         }
         if open_repo {
-            let _ = open::that("https://github.com/Kapie77/Reminders-Check");
+            let _ = open_external("https://github.com/Kapie77/Reminders-Check");
         }
     }
 
+    #[cfg(target_os = "android")]
+    fn android_pick(&mut self, mode: DialogMode, mime: &str) {
+        let request = next_android_request();
+        self.android_dialog = Some(AndroidDialogState {
+            request,
+            mode,
+            temp_path: None,
+        });
+        crate::android::pick_file(request, mime);
+    }
+
+    #[cfg(target_os = "android")]
+    fn android_save(&mut self, mode: DialogMode, name: &str, mime: &str, temp_path: PathBuf) {
+        let request = next_android_request();
+        self.android_dialog = Some(AndroidDialogState {
+            request,
+            mode,
+            temp_path: Some(temp_path.clone()),
+        });
+        crate::android::save_file(request, name, mime, &temp_path);
+    }
+
+    #[cfg(target_os = "android")]
+    fn android_poll_dialog(&mut self) {
+        let Some(state) = self.android_dialog.as_ref() else {
+            return;
+        };
+        let request = state.request;
+        let Some(result) = crate::android::take_file_result(request) else {
+            return;
+        };
+        let Some(state) = self.android_dialog.take() else {
+            return;
+        };
+        let mode = state.mode;
+        let cleanup = state.temp_path;
+        match result {
+            crate::android::AndroidFileResult::Cancelled => {}
+            crate::android::AndroidFileResult::Error(err) => {
+                let message = match mode {
+                    DialogMode::Import(_)
+                    | DialogMode::ImportCalendar
+                    | DialogMode::EventImage
+                    | DialogMode::EventSound
+                    | DialogMode::SoundFile(_) => self.tr().import_failed(&err),
+                    _ => self.tr().save_failed(&err),
+                };
+                self.toast(ToastKind::Error, message);
+            }
+            crate::android::AndroidFileResult::Picked(path) => {
+                match mode {
+                    DialogMode::Import(scope) => self.finish_import(&path, scope),
+                    DialogMode::ImportCalendar => self.finish_calendar_import_file(&path),
+                    DialogMode::EventImage => self.finish_event_image(&path),
+                    DialogMode::EventSound => self.finish_event_sound(&path),
+                    DialogMode::SoundFile(kind) => self.finish_sound_pick(kind, &path),
+                    _ => {}
+                }
+                let _ = std::fs::remove_file(&path);
+            }
+            crate::android::AndroidFileResult::Saved(display_name) => match mode {
+                DialogMode::Export(scope) => self.finish_android_export(&display_name, scope),
+                DialogMode::ExportCalendar => {
+                    self.finish_android_calendar_export(&display_name);
+                }
+                _ => {}
+            },
+        }
+        if let Some(temp) = cleanup {
+            let _ = std::fs::remove_file(temp);
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn finish_android_export(&mut self, display_name: &str, scope: storage::BackupScope) {
+        let tr = self.tr();
+        let reminders = if scope.includes_reminders() {
+            self.store.reminders.len()
+        } else {
+            0
+        };
+        let events = if scope.includes_calendar() {
+            self.store.calendar_events.len()
+        } else {
+            0
+        };
+        let count_text = backup_scope_counts(&tr, scope, reminders, events);
+        let message = tr.export_done(&count_text, display_name);
+        self.toast(ToastKind::Success, message);
+    }
+
+    #[cfg(target_os = "android")]
+    fn finish_android_calendar_export(&mut self, display_name: &str) {
+        let tr = self.tr();
+        let message = tr.calendar_exported_toast(
+            &tr.events_count(self.store.calendar_events.len()),
+            display_name,
+        );
+        self.toast(ToastKind::Success, message);
+    }
+
+    #[cfg(not(target_os = "android"))]
     fn file_dialog_ui(&mut self, ctx: &Context) {
         let (picked, finished) = {
             let Some(dialog) = self.file_dialog.as_mut() else {
@@ -8943,7 +9479,8 @@ impl RemindersApp {
             .order(Order::Foreground)
             .interactable(false)
             .show(ctx, |ui| {
-                ui.set_max_width(440.0);
+                let max_toast = (ctx.content_rect().width() - 36.0).clamp(240.0, 440.0);
+                ui.set_max_width(max_toast);
                 for toast in &self.toasts {
                     let color = toast.kind.color();
                     let glyph = toast.kind.glyph();
@@ -8959,7 +9496,7 @@ impl RemindersApp {
                             color: theme::p().toast_shadow,
                         })
                         .show(ui, |ui| {
-                            ui.set_width(396.0);
+                            ui.set_width((max_toast - 44.0).max(180.0));
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 10.0;
                                 // Ícone desenhado manualmente para ficar sempre à esquerda,
@@ -9879,6 +10416,30 @@ fn capitalize_first(text: &str) -> String {
     }
 }
 
+#[cfg(target_os = "android")]
+fn android_temp_path(name: &str) -> PathBuf {
+    let dir = storage::cache_dir().join("memori-save");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join(name)
+}
+
+fn open_external(url: &str) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        open::that(url).map_err(|err| err.to_string())
+    }
+    #[cfg(target_os = "android")]
+    {
+        crate::android::open_url(url);
+        Ok(())
+    }
+}
+
+fn is_mobile_ui(ctx: &Context) -> bool {
+    ctx.content_rect().width() < 760.0
+}
+
+#[cfg(not(target_os = "android"))]
 fn file_dialog_labels(tr: &Tr) -> FileDialogLabels {
     FileDialogLabels {
         title_select_directory: tr.fd_title_select_directory.to_string(),

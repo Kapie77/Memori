@@ -833,39 +833,72 @@ pub fn input_frame() -> Frame {
 }
 
 pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
-    ui.add(
-        egui::TextEdit::singleline(value)
-            .hint_text(RichText::new(hint).color(theme::p().faint))
-            .font(theme::regular(14.0))
-            .text_color(theme::p().text)
-            .desired_width(f32::INFINITY)
-            .frame(input_frame()),
-    )
+    let id = crate::ime::next_id(ui);
+    let pending = crate::ime::before(ui, id, value, crate::ime::FieldKind::Text);
+    let mut output = egui::TextEdit::singleline(value)
+        .id(id)
+        .hint_text(RichText::new(hint).color(theme::p().faint))
+        .font(theme::regular(14.0))
+        .text_color(theme::p().text)
+        .desired_width(f32::INFINITY)
+        .frame(input_frame())
+        .show(ui);
+    crate::ime::after(
+        ui,
+        id,
+        value,
+        crate::ime::FieldKind::Text,
+        &mut output,
+        pending,
+    );
+    output.response.response
 }
 
 /// Campo de texto para credenciais (exibe os caracteres mascarados).
 pub fn secret_input(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
-    ui.add(
-        egui::TextEdit::singleline(value)
-            .hint_text(RichText::new(hint).color(theme::p().faint))
-            .font(theme::regular(13.5))
-            .text_color(theme::p().text)
-            .password(true)
-            .desired_width(f32::INFINITY)
-            .frame(input_frame()),
-    )
+    let id = crate::ime::next_id(ui);
+    let pending = crate::ime::before(ui, id, value, crate::ime::FieldKind::Password);
+    let mut output = egui::TextEdit::singleline(value)
+        .id(id)
+        .hint_text(RichText::new(hint).color(theme::p().faint))
+        .font(theme::regular(13.5))
+        .text_color(theme::p().text)
+        .password(true)
+        .desired_width(f32::INFINITY)
+        .frame(input_frame())
+        .show(ui);
+    crate::ime::after(
+        ui,
+        id,
+        value,
+        crate::ime::FieldKind::Password,
+        &mut output,
+        pending,
+    );
+    output.response.response
 }
 
 pub fn text_area(ui: &mut Ui, value: &mut String, hint: &str, rows: usize) -> Response {
-    ui.add(
-        egui::TextEdit::multiline(value)
-            .hint_text(RichText::new(hint).color(theme::p().faint))
-            .font(theme::regular(14.0))
-            .text_color(theme::p().text)
-            .desired_rows(rows)
-            .desired_width(f32::INFINITY)
-            .frame(input_frame()),
-    )
+    let id = crate::ime::next_id(ui);
+    let pending = crate::ime::before(ui, id, value, crate::ime::FieldKind::Multiline);
+    let mut output = egui::TextEdit::multiline(value)
+        .id(id)
+        .hint_text(RichText::new(hint).color(theme::p().faint))
+        .font(theme::regular(14.0))
+        .text_color(theme::p().text)
+        .desired_rows(rows)
+        .desired_width(f32::INFINITY)
+        .frame(input_frame())
+        .show(ui);
+    crate::ime::after(
+        ui,
+        id,
+        value,
+        crate::ime::FieldKind::Multiline,
+        &mut output,
+        pending,
+    );
+    output.response.response
 }
 
 /// Campo numérico somente de digitação, dentro de uma moldura estilizada.
@@ -904,18 +937,21 @@ pub fn number_input(
                 visuals.selection.stroke = Stroke::new(1.0, theme::p().accent_hover);
                 ui.spacing_mut().interact_size.y = 26.0;
 
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut text)
-                        .id(id)
-                        .font(theme::regular(13.5))
-                        .text_color(theme::p().text)
-                        .frame(Frame::NONE)
-                        .margin(Margin::symmetric(3, 4))
-                        .desired_width(width)
-                        .char_limit(max_digits)
-                        .align(egui::Align2::CENTER_CENTER),
-                );
-                let mut response = response;
+                let pending = crate::ime::before(ui, id, &mut text, crate::ime::FieldKind::Number);
+                let mut output = egui::TextEdit::singleline(&mut text)
+                    .id(id)
+                    .font(theme::regular(13.5))
+                    .text_color(theme::p().text)
+                    .frame(Frame::NONE)
+                    .margin(Margin::symmetric(3, 4))
+                    .desired_width(width)
+                    .char_limit(max_digits)
+                    .align(egui::Align2::CENTER_CENTER)
+                    .show(ui);
+                if pending.changed {
+                    output.response.response.mark_changed();
+                }
+                let mut response = output.response.response.clone();
 
                 if response.changed() {
                     let filtered: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
@@ -942,6 +978,14 @@ pub fn number_input(
                     text = value.to_string();
                 }
 
+                crate::ime::after(
+                    ui,
+                    id,
+                    &text,
+                    crate::ime::FieldKind::Number,
+                    &mut output,
+                    pending,
+                );
                 ui.data_mut(|data| data.insert_temp(id, text));
                 response
             })
@@ -984,24 +1028,117 @@ pub fn time_input(
                 }
                 ui.spacing_mut().interact_size.y = 26.0;
                 ui.spacing_mut().button_padding = vec2(4.0, 0.0);
-                ui.add_sized(
-                    [width, 26.0],
-                    egui::DragValue::new(value)
-                        .range(range)
-                        .speed(1.0)
-                        .custom_formatter(move |n, _| {
-                            let value = n.round().max(0.0) as u32;
-                            if pad {
-                                format!("{value:02}")
-                            } else {
-                                value.to_string()
-                            }
-                        }),
-                )
+                #[cfg(target_os = "android")]
+                {
+                    time_number_field(ui, value, width, range, pad)
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    ui.add_sized(
+                        [width, 26.0],
+                        egui::DragValue::new(value)
+                            .range(range)
+                            .speed(1.0)
+                            .custom_formatter(move |n, _| {
+                                let value = n.round().max(0.0) as u32;
+                                if pad {
+                                    format!("{value:02}")
+                                } else {
+                                    value.to_string()
+                                }
+                            }),
+                    )
+                }
             })
             .inner
         })
         .inner
+}
+
+/// Campo numérico do horário usando o teclado virtual do Android.
+#[cfg(target_os = "android")]
+fn time_number_field(
+    ui: &mut Ui,
+    value: &mut u32,
+    width: f32,
+    range: std::ops::RangeInclusive<u32>,
+    pad: bool,
+) -> Response {
+    let min = *range.start();
+    let max = *range.end();
+    let max_digits = max.to_string().len();
+    let display = |value: u32| {
+        if pad {
+            format!("{value:02}")
+        } else {
+            value.to_string()
+        }
+    };
+    let id = ui.next_auto_id();
+    ui.skip_ahead_auto_ids(1);
+    let was_focused = ui.memory(|memory| memory.has_focus(id));
+    let mut text = if was_focused {
+        ui.data_mut(|data| data.get_temp::<String>(id))
+            .unwrap_or_else(|| display(*value))
+    } else {
+        display(*value)
+    };
+
+    let visuals = ui.visuals_mut();
+    visuals.selection.bg_fill = theme::alpha(theme::p().accent, 96);
+    visuals.selection.stroke = Stroke::new(1.0, theme::p().accent_hover);
+
+    let pending = crate::ime::before(ui, id, &mut text, crate::ime::FieldKind::Number);
+    let mut output = egui::TextEdit::singleline(&mut text)
+        .id(id)
+        .font(theme::regular(13.5))
+        .text_color(theme::p().text)
+        .frame(Frame::NONE)
+        .margin(Margin::symmetric(3, 4))
+        .desired_width(width)
+        .char_limit(max_digits)
+        .align(egui::Align2::CENTER_CENTER)
+        .show(ui);
+    if pending.changed {
+        output.response.response.mark_changed();
+    }
+    let mut response = output.response.response.clone();
+
+    if response.changed() {
+        let filtered: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
+        if filtered != text {
+            text = filtered;
+        }
+        if let Ok(parsed) = text.parse::<u32>() {
+            if parsed >= min && parsed <= max && parsed != *value {
+                *value = parsed;
+                response.mark_changed();
+            }
+        }
+    }
+
+    if response.lost_focus() {
+        let parsed = text.parse::<u32>().unwrap_or(*value);
+        let clamped = parsed.clamp(min, max);
+        if clamped != *value {
+            *value = clamped;
+            response.mark_changed();
+        }
+        text = display(clamped);
+    } else if !response.has_focus() {
+        text = display(*value);
+    }
+
+    crate::ime::after(
+        ui,
+        id,
+        &text,
+        crate::ime::FieldKind::Number,
+        &mut output,
+        pending,
+    );
+    ui.data_mut(|data| data.insert_temp(id, text));
+    response
 }
 
 /// Controle segmentado (ex.: Dias | Semanas | Meses | Anos).

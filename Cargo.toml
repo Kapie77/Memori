@@ -9,11 +9,31 @@ repository = "https://github.com/Kapie77/Reminders-Check"
 authors = ["Kapie77"]
 build = "build.rs"
 
+[lib]
+name = "memori"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
 [[bin]]
 name = "memori"
 path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+desktop = []
 
 [dependencies]
+egui = "0.38"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+base64 = "0.22"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
 eframe = { version = "0.38", default-features = false, features = [
     "accesskit",
     "clipboard",
@@ -23,18 +43,21 @@ eframe = { version = "0.38", default-features = false, features = [
     "wayland",
     "x11",
 ] }
-egui = "0.38"
 egui-file-dialog = "0.17"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["v4", "serde"] }
 directories = "6"
 auto-launch = "0.6"
 open = "5"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
-base64 = "0.22"
+
+[target.'cfg(target_os = "android")'.dependencies]
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+eframe = { version = "0.38", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "glow",
+    "android-game-activity",
+] }
+android-activity = { version = "0.6", features = ["game-activity"] }
+jni = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 notify-rust = "4"

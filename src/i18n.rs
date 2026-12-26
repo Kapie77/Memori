@@ -56,6 +56,124 @@ macro_rules! define_tr {
 }
 
 impl Tr {
+    // ----- Textos adaptados por plataforma ----------------------------------
+
+    #[cfg(target_os = "android")]
+    pub fn settings_subtitle_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Adjust appearance, language, calendar date and time formats, notification delivery, free game alerts, remote notifications, and where your data is stored.",
+            Language::PtBr => "Ajuste aparência, idioma, formatos de data e horário do calendário, entrega das notificações, alertas de jogos grátis, notificações remotas e onde seus dados ficam salvos.",
+            Language::Es => "Ajusta apariencia, idioma, formatos de fecha y hora del calendario, entrega de notificaciones, alertas de juegos gratis, notificaciones remotas y dónde se guardan tus datos.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn settings_subtitle_platform(&self) -> &'static str {
+        self.settings_subtitle
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn notification_delivery_desc_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Choose whether local alerts appear as system notifications, in-app popups, or both. Free game alerts use the same delivery choice.",
+            Language::PtBr => "Escolha se os avisos locais aparecem como notificações do sistema, popups no app ou ambos. Os alertas de jogos grátis usam a mesma escolha.",
+            Language::Es => "Elige si los avisos locales aparecen como notificaciones del sistema, ventanas emergentes en la app o ambos. Los avisos de juegos gratis usan la misma elección.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn notification_delivery_desc_platform(&self) -> &'static str {
+        self.notification_delivery_desc
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn notification_delivery_system_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "System only",
+            Language::PtBr => "Somente sistema",
+            Language::Es => "Solo sistema",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn notification_delivery_system_platform(&self) -> &'static str {
+        self.notification_delivery_system
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn language_desc_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Changes the app, notifications and dialogs right away.",
+            Language::PtBr => "Muda o app, as notificações e os diálogos na hora.",
+            Language::Es => "Cambia la app, las notificaciones y los diálogos al instante.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn language_desc_platform(&self) -> &'static str {
+        self.language_desc
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn sound_file_hint_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Pick an audio file from your device (WAV, MP3 and other formats supported by your device). It replaces the built-in sound for this notification type. Built-in notification sounds were generated with Eleven Labs Sound Effects.",
+            Language::PtBr => "Escolha um arquivo de áudio do seu dispositivo (WAV, MP3 e outros formatos compatíveis com o dispositivo). Ele substitui o som padrão deste tipo de notificação. Os sons padrão das notificações foram gerados com Eleven Labs Sound Effects.",
+            Language::Es => "Elige un archivo de audio de tu dispositivo (WAV, MP3 y otros formatos compatibles con tu dispositivo). Reemplaza el sonido predeterminado de este tipo de notificación. Los sonidos predeterminados de las notificaciones se generaron con Eleven Labs Sound Effects.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn sound_file_hint_platform(&self) -> &'static str {
+        self.sound_file_hint
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn data_location_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Your reminders and calendar events are saved on this device at:",
+            Language::PtBr => {
+                "Seus lembretes e eventos do calendário ficam salvos neste dispositivo em:"
+            }
+            Language::Es => {
+                "Tus recordatorios y eventos del calendario se guardan en este dispositivo en:"
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn data_location_platform(&self) -> &'static str {
+        self.data_location
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn backup_hint_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "The backup includes reminders and calendar events (credentials are never included). Use it to move your data to another device or recover after reinstalling the app.",
+            Language::PtBr => "O backup inclui lembretes e eventos do calendário (as credenciais nunca entram). Use para levar seus dados para outro dispositivo ou recuperar depois de reinstalar o app.",
+            Language::Es => "La copia de seguridad incluye recordatorios y eventos del calendario (las credenciales nunca se incluyen). Úsala para llevar tus datos a otro dispositivo o recuperarlos después de reinstalar la app.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn backup_hint_platform(&self) -> &'static str {
+        self.backup_hint
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn sounds_desc_platform(&self) -> &'static str {
+        match self.lang {
+            Language::En => "Choose the sound played for each notification type. Choose an option to hear it right away; changes are saved automatically.",
+            Language::PtBr => "Escolha o som tocado para cada tipo de notificação. Escolha uma opção para ouvir na hora; as alterações são salvas automaticamente.",
+            Language::Es => "Elige el sonido que se reproduce para cada tipo de notificación. Elige una opción para escucharlo al instante; los cambios se guardan automáticamente.",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn sounds_desc_platform(&self) -> &'static str {
+        self.sounds_desc
+    }
+
     // ----- Pluralização e unidades de tempo --------------------------------
 
     fn unit_word(&self, unit: TimeUnit, n: u32) -> &'static str {

@@ -84,7 +84,7 @@ impl NotificationSound {
 /// Extrai o áudio embutido para um arquivo temporário estável e retorna o caminho.
 fn embedded_sound_file(sound: NotificationSound) -> Option<std::path::PathBuf> {
     let bytes = sound.data()?;
-    let dir = std::env::temp_dir().join("memori-sounds");
+    let dir = crate::storage::cache_dir().join("memori-sounds");
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{}.mp3", sound.file_stem()));
     let up_to_date = std::fs::metadata(&path)
@@ -164,7 +164,17 @@ fn play_custom_file(path: &Path) {
         });
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+#[cfg(target_os = "android")]
+fn play_custom_file(path: &Path) {
+    crate::android::play_sound(path);
+}
+
+#[cfg(not(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+)))]
 fn play_custom_file(_path: &Path) {}
 
 /// Reprodução de arquivos de áudio escolhidos pelo usuário no Windows via MCI,
@@ -334,7 +344,25 @@ impl Notifier {
             let _ = (reminder_id, on_action);
             macos::show(category, title, body, tr.close)
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        #[cfg(target_os = "android")]
+        {
+            let _ = (category, on_action);
+            crate::android::notify_reminder(
+                &reminder_id.to_string(),
+                title,
+                body,
+                tr.toast_done,
+                tr.toast_open,
+                true,
+            );
+            Ok(())
+        }
+        #[cfg(not(any(
+            target_os = "windows",
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "android"
+        )))]
         {
             let _ = (reminder_id, category, title, body, on_action, tr);
             Err("Notifications are not supported on this platform.".to_string())
@@ -374,7 +402,19 @@ impl Notifier {
             let _ = image_url;
             macos::show(category, title, body, tr.close)
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        #[cfg(target_os = "android")]
+        {
+            let _ = (category, image_url);
+            let id = Uuid::new_v4().to_string();
+            crate::android::notify_reminder(&id, title, body, tr.toast_done, tr.toast_open, false);
+            Ok(())
+        }
+        #[cfg(not(any(
+            target_os = "windows",
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "android"
+        )))]
         {
             let _ = (category, title, body, image_url, tr);
             Err("Notifications are not supported on this platform.".to_string())

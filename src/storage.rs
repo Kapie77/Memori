@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use chrono::{DateTime, Utc};
+#[cfg(not(target_os = "android"))]
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
@@ -229,14 +230,53 @@ pub fn materialize_event_sounds(events: &mut [CalendarEvent]) {
     }
 }
 
+#[cfg(target_os = "android")]
+static ANDROID_DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+#[cfg(target_os = "android")]
+static ANDROID_CACHE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Define os diretórios internos do app no Android (arquivos e cache).
+#[cfg(target_os = "android")]
+pub fn set_android_paths(data: PathBuf, cache: PathBuf) {
+    let _ = ANDROID_DATA_DIR.set(data);
+    let _ = ANDROID_CACHE_DIR.set(cache);
+}
+
 /// Diretório de dados do aplicativo (criado sob demanda).
 /// Mantém o identificador original para preservar dados de instalações anteriores.
+#[cfg(not(target_os = "android"))]
 pub fn data_dir() -> PathBuf {
     if let Some(dirs) = ProjectDirs::from("com", "Kapie77", "RemindersCheck") {
         dirs.data_dir().to_path_buf()
     } else {
         PathBuf::from(".reminders-check")
     }
+}
+
+/// Diretório de dados interno do aplicativo no Android.
+#[cfg(target_os = "android")]
+pub fn data_dir() -> PathBuf {
+    ANDROID_DATA_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(|| PathBuf::from(".memori"))
+}
+
+/// Diretório de cache do aplicativo (arquivos temporários, sons extraídos).
+#[cfg(not(target_os = "android"))]
+pub fn cache_dir() -> PathBuf {
+    let dir = std::env::temp_dir().join("memori");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+/// Diretório de cache interno do aplicativo no Android.
+#[cfg(target_os = "android")]
+pub fn cache_dir() -> PathBuf {
+    ANDROID_CACHE_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(|| data_dir().join("cache"))
 }
 
 /// Caminho do arquivo principal de dados.
