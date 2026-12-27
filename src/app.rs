@@ -4692,26 +4692,11 @@ impl RemindersApp {
                         .stroke(Stroke::new(1.0, theme::p().border))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    RichText::new(pack.name)
-                                        .font(theme::semibold(15.0))
-                                        .color(theme::p().text),
-                                );
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_remove,
-                                        ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove_pack = Some(pack.id.to_string());
-                                    }
-                                });
-                            });
+                            ui.label(
+                                RichText::new(pack.name)
+                                    .font(theme::semibold(15.0))
+                                    .color(theme::p().text),
+                            );
                             ui.add_space(2.0);
                             ui.add(
                                 Label::new(
@@ -4755,6 +4740,17 @@ impl RemindersApp {
                                 }
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
+                                    }
                                     if active {
                                         if widgets::button_sized(
                                             ui,
