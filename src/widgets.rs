@@ -473,7 +473,7 @@ fn nav_item_indented(
     let tone_color = match tone {
         NavTone::Neutral => None,
         NavTone::Success => Some(palette.success),
-        NavTone::Danger => Some(palette.danger),
+        NavTone::Danger => Some(palette.danger_bright),
     };
     let fg = if selected {
         palette.selected_fg

@@ -626,6 +626,22 @@ enum PopupAction {
     DismissGame(String),
     OpenGame(String),
     OpenLink(String),
+    PreviewImage(ImagePreview),
+}
+
+/// Imagem aberta no visualizador ampliado.
+#[derive(Clone)]
+struct ImagePreview {
+    texture: TextureHandle,
+    title: String,
+}
+
+/// Configuração de inicialização/segundo plano que pede confirmação ao desligar.
+#[cfg(not(target_os = "android"))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StartupSetting {
+    Autostart,
+    CloseToTray,
 }
 
 enum RemoteEvent {
@@ -692,6 +708,7 @@ pub struct RemindersApp {
     free_games_popups: VecDeque<FreeGame>,
     game_images: HashMap<String, (String, TextureHandle)>,
     history_images: HashMap<String, (String, TextureHandle)>,
+    image_preview: Option<ImagePreview>,
     game_image_pending: HashMap<String, String>,
     game_image_failed: HashSet<String>,
     game_image_queue: VecDeque<(String, String)>,
@@ -710,6 +727,8 @@ pub struct RemindersApp {
     pending_import: Option<PendingImport>,
     settings_open: bool,
     settings_tab: SettingsTab,
+    #[cfg(not(target_os = "android"))]
+    confirm_disable_startup: Option<StartupSetting>,
     toasts: Vec<Toast>,
     #[cfg(not(target_os = "android"))]
     file_dialog: Option<FileDialog>,
@@ -1026,6 +1045,7 @@ impl RemindersApp {
             free_games_popups: VecDeque::new(),
             game_images: HashMap::new(),
             history_images: HashMap::new(),
+            image_preview: None,
             game_image_pending: HashMap::new(),
             game_image_failed: HashSet::new(),
             game_image_queue: VecDeque::new(),
@@ -1044,6 +1064,8 @@ impl RemindersApp {
             pending_import: None,
             settings_open: false,
             settings_tab: SettingsTab::All,
+            #[cfg(not(target_os = "android"))]
+            confirm_disable_startup: None,
             toasts: Vec::new(),
             #[cfg(not(target_os = "android"))]
             file_dialog: None,
@@ -1132,9 +1154,12 @@ impl RemindersApp {
     }
 
     fn dialog_open(&self) -> bool {
+        if self.image_preview.is_some() {
+            return true;
+        }
         #[cfg(not(target_os = "android"))]
         {
-            self.file_dialog.is_some()
+            self.confirm_disable_startup.is_some() || self.file_dialog.is_some()
         }
         #[cfg(target_os = "android")]
         {
@@ -3112,12 +3137,15 @@ impl eframe::App for RemindersApp {
         self.pending_import_modal(&ctx);
         self.pending_event_import_modal(&ctx);
         self.settings_modal(&ctx);
+        #[cfg(not(target_os = "android"))]
+        self.confirm_disable_startup_modal(&ctx);
         self.multi_popup_modal(&ctx);
         self.event_popup_modal(&ctx);
         self.reminder_popup_modal(&ctx);
         self.free_game_popup_modal(&ctx);
         #[cfg(not(target_os = "android"))]
         self.file_dialog_ui(&ctx);
+        self.image_preview_modal(&ctx);
         self.toasts_ui(&ctx);
 
         self.expire_toasts();
@@ -4129,6 +4157,7 @@ impl RemindersApp {
         let mut clicked_date: Option<NaiveDate> = None;
         let mut new_event_date: Option<NaiveDate> = None;
         let mut card_action: Option<CardAction> = None;
+        let mut preview_image: Option<ImagePreview> = None;
         let mut grid_rect = Rect::NOTHING;
 
         let row_layout = if stacked {
@@ -4424,11 +4453,19 @@ impl RemindersApp {
                                                             self.texture_for_image(ctx, url)
                                                         {
                                                             let width = ui.available_width();
-                                                            draw_cover_image(
+                                                            if draw_cover_image(
                                                                 ui,
                                                                 &texture,
                                                                 vec2(width, 118.0),
-                                                            );
+                                                            )
+                                                            .clicked()
+                                                            {
+                                                                preview_image =
+                                                                    Some(ImagePreview {
+                                                                        texture: texture.clone(),
+                                                                        title: event.title.clone(),
+                                                                    });
+                                                            }
                                                             ui.add_space(8.0);
                                                         }
                                                     }
@@ -4540,6 +4577,9 @@ impl RemindersApp {
         if let Some(date) = new_event_date {
             self.selected_date = date;
             self.open_new_event_editor(date);
+        }
+        if let Some(preview) = preview_image {
+            self.image_preview = Some(preview);
         }
         if let Some(action) = card_action {
             match action {
@@ -4740,17 +4780,6 @@ impl RemindersApp {
                                 }
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_remove,
-                                        ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove_pack = Some(pack.id.to_string());
-                                    }
                                     if active {
                                         if widgets::button_sized(
                                             ui,
@@ -4773,6 +4802,17 @@ impl RemindersApp {
                                     .clicked()
                                     {
                                         activate_pack = Some(pack.id.to_string());
+                                    }
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
                                     }
                                 });
                             });
@@ -4936,6 +4976,7 @@ impl RemindersApp {
         let mut edit_event: Option<Uuid> = None;
         let mut delete_event: Option<Uuid> = None;
         let mut create_event = false;
+        let mut preview_image: Option<ImagePreview> = None;
 
         ScrollArea::vertical()
             .id_salt("events-scroll")
@@ -4990,7 +5031,14 @@ impl RemindersApp {
                                 ui.horizontal(|ui| {
                                     if let Some(url) = &event.image {
                                         if let Some(texture) = self.texture_for_image(ctx, url) {
-                                            draw_cover_image(ui, &texture, vec2(96.0, 60.0));
+                                            if draw_cover_image(ui, &texture, vec2(96.0, 60.0))
+                                                .clicked()
+                                            {
+                                                preview_image = Some(ImagePreview {
+                                                    texture: texture.clone(),
+                                                    title: event.title.clone(),
+                                                });
+                                            }
                                             ui.add_space(4.0);
                                         }
                                     }
@@ -5080,6 +5128,9 @@ impl RemindersApp {
                 ui.add_space(12.0);
             });
 
+        if let Some(preview) = preview_image {
+            self.image_preview = Some(preview);
+        }
         if let Some(id) = edit_event {
             self.open_edit_event_editor(id);
         }
@@ -5099,6 +5150,7 @@ impl RemindersApp {
         let mut clear_clicked = false;
         let mut open_link: Option<String> = None;
         let mut remove_id: Option<Uuid> = None;
+        let mut preview_image: Option<ImagePreview> = None;
 
         let mut history_header_controls = |ui: &mut Ui| {
             if total == 0 {
@@ -5337,7 +5389,7 @@ impl RemindersApp {
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal_top(|ui| {
-                                    notification_thumb_ui(
+                                    let thumb = notification_thumb_ui(
                                         ui,
                                         texture.as_ref(),
                                         glyph,
@@ -5345,6 +5397,14 @@ impl RemindersApp {
                                         bg,
                                         vec2(124.0, 86.0),
                                     );
+                                    if thumb.clicked() {
+                                        if let Some(texture) = &texture {
+                                            preview_image = Some(ImagePreview {
+                                                texture: texture.clone(),
+                                                title: record.title.clone(),
+                                            });
+                                        }
+                                    }
                                     ui.add_space(12.0);
                                     ui.vertical(|ui| {
                                         ui.set_width(ui.available_width());
@@ -5442,6 +5502,9 @@ impl RemindersApp {
                 });
         }
 
+        if let Some(preview) = preview_image {
+            self.image_preview = Some(preview);
+        }
         if let Some(id) = remove_id {
             self.store
                 .notifications_history
@@ -5482,6 +5545,7 @@ impl RemindersApp {
         let mut new_alerts_enabled: Option<bool> = None;
         let mut refresh = false;
         let mut open_url: Option<String> = None;
+        let mut preview_image: Option<ImagePreview> = None;
 
         let mut free_games_header_controls = |ui: &mut Ui| {
             let label = if self.free_games_fetching {
@@ -5768,6 +5832,7 @@ impl RemindersApp {
                                 store_icon,
                                 date_format,
                                 time_format,
+                                &mut preview_image,
                             ) {
                                 open_url = Some(game.url.clone());
                             }
@@ -5799,6 +5864,7 @@ impl RemindersApp {
                                 store_icon,
                                 date_format,
                                 time_format,
+                                &mut preview_image,
                             ) {
                                 open_url = Some(game.url.clone());
                             }
@@ -5809,6 +5875,9 @@ impl RemindersApp {
                 ui.add_space(10.0);
             });
 
+        if let Some(preview) = preview_image {
+            self.image_preview = Some(preview);
+        }
         if let Some(value) = new_alerts_enabled {
             self.apply_free_games_enabled(ctx, value);
         }
@@ -5942,23 +6011,16 @@ fn reminder_card_ui(
     let palette = theme::p();
 
     let fill = if due {
-        let strength = if palette.dark { 0.34 } else { 0.32 };
-        theme::blend(palette.surface, palette.danger_solid, strength)
+        theme::danger_soft()
     } else {
         palette.surface
     };
     let stroke = if due {
-        Stroke::new(
-            2.0,
-            if palette.dark {
-                palette.danger_solid
-            } else {
-                palette.danger_pressed
-            },
-        )
+        Stroke::new(1.0, theme::alpha(palette.danger, 90))
     } else {
         Stroke::new(1.0, palette.border)
     };
+    let due_soft = theme::alpha(palette.danger, if palette.dark { 46 } else { 34 });
 
     let mut action: Option<CardAction> = None;
 
@@ -5974,7 +6036,7 @@ fn reminder_card_ui(
                 let (badge_glyph, badge_fg, badge_bg) = if completed {
                     ("✓", palette.success_fg, palette.success)
                 } else if due {
-                    ("⏰", theme::WHITE, palette.danger_solid)
+                    ("⏰", palette.danger_bright, due_soft)
                 } else if paused {
                     ("⏸", theme::p().muted, theme::p().surface_2)
                 } else {
@@ -5992,7 +6054,7 @@ fn reminder_card_ui(
                             let (pill_bg, pill_fg) = if completed {
                                 (palette.success, palette.success_fg)
                             } else if due {
-                                (palette.danger_solid, theme::WHITE)
+                                (due_soft, palette.danger_bright)
                             } else if paused {
                                 (theme::p().surface_2, theme::p().muted)
                             } else {
@@ -6088,7 +6150,7 @@ fn reminder_card_ui(
                     let bar_color = if completed {
                         palette.success
                     } else if due {
-                        palette.danger_solid
+                        palette.danger_bright
                     } else if paused {
                         theme::p().faint
                     } else {
@@ -6112,11 +6174,7 @@ fn reminder_card_ui(
                         ));
                         let countdown = reminder.countdown_label(now, tr);
                         let countdown_color = if due {
-                            if palette.dark {
-                                palette.danger_bright
-                            } else {
-                                palette.danger_pressed
-                            }
+                            palette.danger_bright
                         } else if paused {
                             theme::p().faint
                         } else {
@@ -6202,7 +6260,7 @@ fn reminder_card_ui(
                                             total,
                                         ))
                                         .font(theme::medium(12.0))
-                                        .color(theme::p().warning),
+                                        .color(theme::p().danger_bright),
                                     );
                                 });
                             }
@@ -6259,7 +6317,7 @@ fn multi_event_card_ui(
     let mut action: Option<PopupAction> = None;
     multi_popup_card_shell(ui, palette.accent, |ui| {
         ui.horizontal(|ui| {
-            notification_thumb_ui(
+            let thumb = notification_thumb_ui(
                 ui,
                 texture,
                 "📅",
@@ -6267,6 +6325,14 @@ fn multi_event_card_ui(
                 theme::accent_soft(),
                 vec2(76.0, 62.0),
             );
+            if thumb.clicked() {
+                if let Some(texture) = texture {
+                    action = Some(PopupAction::PreviewImage(ImagePreview {
+                        texture: texture.clone(),
+                        title: event.title.clone(),
+                    }));
+                }
+            }
             ui.add_space(10.0);
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width());
@@ -6496,7 +6562,15 @@ fn multi_free_game_card_ui(
     let mut action: Option<PopupAction> = None;
     multi_popup_card_shell(ui, palette.success, |ui| {
         ui.horizontal(|ui| {
-            free_game_cover_ui(ui, cover, vec2(76.0, 62.0), 8);
+            let cover_response = free_game_cover_ui(ui, cover, vec2(76.0, 62.0), 8);
+            if cover_response.clicked() {
+                if let Some(texture) = cover {
+                    action = Some(PopupAction::PreviewImage(ImagePreview {
+                        texture: texture.clone(),
+                        title: game.title.clone(),
+                    }));
+                }
+            }
             ui.add_space(10.0);
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width());
@@ -7362,6 +7436,7 @@ impl RemindersApp {
         let mut remove_image = false;
         let mut choose_sound = false;
         let mut remove_sound = false;
+        let mut preview_image = false;
         let image_texture = editor
             .image
             .as_ref()
@@ -7983,7 +8058,9 @@ impl RemindersApp {
                         ui.add_space(4.0);
                         if let Some(texture) = &image_texture {
                             let width = (ui.available_width() - 4.0).clamp(200.0, 420.0);
-                            draw_cover_image(ui, texture, vec2(width, 170.0));
+                            if draw_cover_image(ui, texture, vec2(width, 170.0)).clicked() {
+                                preview_image = true;
+                            }
                             ui.add_space(6.0);
                         }
                         ui.horizontal(|ui| {
@@ -8069,6 +8146,19 @@ impl RemindersApp {
         if time_format_changed {
             self.store.settings.time_format = time_format;
             self.persist();
+        }
+        if preview_image {
+            if let Some(texture) = &image_texture {
+                let title = if editor.title.trim().is_empty() {
+                    tr.label_event_image.to_string()
+                } else {
+                    editor.title.clone()
+                };
+                self.image_preview = Some(ImagePreview {
+                    texture: texture.clone(),
+                    title,
+                });
+            }
         }
         if remove_image {
             editor.image = None;
@@ -8315,6 +8405,146 @@ impl RemindersApp {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
+    fn confirm_disable_startup_modal(&mut self, ctx: &Context) {
+        let Some(setting) = self.confirm_disable_startup else {
+            return;
+        };
+        let tr = self.tr();
+        let (icon, title, body) = match setting {
+            StartupSetting::Autostart => {
+                ("🚀", tr.autostart_disable_title, tr.autostart_disable_body)
+            }
+            StartupSetting::CloseToTray => (
+                "🖥",
+                tr.close_to_tray_disable_title,
+                tr.close_to_tray_disable_body,
+            ),
+        };
+        let mut confirmed = false;
+        let mut cancelled = false;
+
+        let response = egui::Modal::new(Id::unique("confirm-disable-startup-modal"))
+            .frame(modal_frame())
+            .backdrop_color(theme::p().backdrop)
+            .show(ctx, |ui| {
+                ui.set_width(modal_width(ctx, 430.0));
+                ui.label(
+                    RichText::new(icon)
+                        .font(theme::bold(28.0))
+                        .color(theme::p().warning),
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(title)
+                        .font(theme::bold(19.0))
+                        .color(theme::p().text),
+                );
+                ui.add_space(6.0);
+                ui.add(
+                    Label::new(
+                        RichText::new(body)
+                            .font(theme::regular(13.5))
+                            .color(theme::p().muted),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(20.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if widgets::button_sized(
+                            ui,
+                            tr.startup_disable_confirm,
+                            ButtonKind::Danger,
+                            40.0,
+                            14.0,
+                        )
+                        .clicked()
+                        {
+                            confirmed = true;
+                        }
+                        if widgets::button_sized(ui, tr.cancel, ButtonKind::Secondary, 40.0, 13.5)
+                            .clicked()
+                        {
+                            cancelled = true;
+                        }
+                    });
+                });
+            });
+
+        if confirmed {
+            self.confirm_disable_startup = None;
+            match setting {
+                StartupSetting::Autostart => self.apply_autostart(false),
+                StartupSetting::CloseToTray => self.apply_close_to_tray(false),
+            }
+        } else if cancelled || response.should_close() {
+            self.confirm_disable_startup = None;
+        }
+    }
+
+    fn image_preview_modal(&mut self, ctx: &Context) {
+        let Some(preview) = self.image_preview.clone() else {
+            return;
+        };
+        let tr = self.tr();
+        let screen = ctx.content_rect();
+        let max_w = (screen.width() - 140.0).clamp(220.0, 1200.0);
+        let max_h = (screen.height() - 200.0).clamp(180.0, 820.0);
+        let tex_size = preview.texture.resolution_vec2();
+        let (fit_w, fit_h) = if tex_size.x > 0.0 && tex_size.y > 0.0 {
+            let scale = (max_w / tex_size.x).min(max_h / tex_size.y);
+            (
+                (tex_size.x * scale).max(120.0),
+                (tex_size.y * scale).max(90.0),
+            )
+        } else {
+            (max_w * 0.6, max_h * 0.6)
+        };
+        let fit = vec2(fit_w, fit_h);
+        let mut close = false;
+
+        let response = egui::Modal::new(Id::unique("image-preview-modal"))
+            .frame(modal_frame())
+            .backdrop_color(theme::p().backdrop)
+            .show(ctx, |ui| {
+                ui.set_width(fit.x.max(300.0));
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if widgets::button_sized(ui, tr.close, ButtonKind::Secondary, 34.0, 12.5)
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(
+                                Label::new(
+                                    RichText::new(truncate_chars(&preview.title, 70))
+                                        .font(theme::semibold(13.5))
+                                        .color(theme::p().text),
+                                )
+                                .wrap(),
+                            );
+                        });
+                    });
+                });
+                ui.add_space(10.0);
+                ui.vertical_centered(|ui| {
+                    ui.add(
+                        egui::Image::from_texture(&preview.texture)
+                            .fit_to_exact_size(fit)
+                            .maintain_aspect_ratio(false)
+                            .corner_radius(theme::rounded(12))
+                            .bg_fill(theme::p().surface_2),
+                    );
+                });
+            });
+
+        if close || response.should_close() {
+            self.image_preview = None;
+        }
+    }
+
     fn event_popup_modal(&mut self, ctx: &Context) {
         if self.dialog_open()
             || self.editor.is_some()
@@ -8348,6 +8578,7 @@ impl RemindersApp {
         let more = self.pending_popups().saturating_sub(1);
         let mut close = false;
         let mut open_calendar = false;
+        let mut show_image = false;
 
         egui::Modal::new(Id::unique("event-popup-modal"))
             .frame(modal_frame())
@@ -8356,7 +8587,9 @@ impl RemindersApp {
                 ui.set_width(modal_width(ctx, 480.0));
                 let hero_width = ui.available_width();
                 if let Some(texture) = &texture {
-                    draw_cover_image(ui, texture, vec2(hero_width, 220.0));
+                    if draw_cover_image(ui, texture, vec2(hero_width, 220.0)).clicked() {
+                        show_image = true;
+                    }
                 } else {
                     notification_thumb_ui(
                         ui,
@@ -8433,7 +8666,14 @@ impl RemindersApp {
                 });
             });
 
-        if open_calendar {
+        if show_image {
+            if let Some(texture) = &texture {
+                self.image_preview = Some(ImagePreview {
+                    texture: texture.clone(),
+                    title: event.title.clone(),
+                });
+            }
+        } else if open_calendar {
             self.event_popups.pop_front();
             self.view = View::Calendar;
             self.selected_date = date;
@@ -8632,18 +8872,22 @@ impl RemindersApp {
         let more = self.pending_popups().saturating_sub(1);
         let mut close = false;
         let mut open_offer = false;
+        let mut show_image = false;
 
         egui::Modal::new(Id::unique("free-game-popup-modal"))
             .frame(modal_frame())
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 480.0));
-                free_game_cover_ui(
+                let cover_response = free_game_cover_ui(
                     ui,
                     cover.as_ref(),
                     Vec2::new(ui.available_width(), GAME_POPUP_IMAGE_H),
                     12,
                 );
+                if cover_response.clicked() {
+                    show_image = true;
+                }
                 ui.add_space(14.0);
                 widgets::category_chip(
                     ui,
@@ -8746,7 +8990,14 @@ impl RemindersApp {
                 });
             });
 
-        if open_offer {
+        if show_image {
+            if let Some(texture) = &cover {
+                self.image_preview = Some(ImagePreview {
+                    texture: texture.clone(),
+                    title: game.title.clone(),
+                });
+            }
+        } else if open_offer {
             self.free_games_popups.pop_front();
             self.open_link(&game.url);
         } else if close {
@@ -9009,6 +9260,9 @@ impl RemindersApp {
                     }
                 }
                 PopupAction::OpenLink(link) => self.open_link(&link),
+                PopupAction::PreviewImage(preview) => {
+                    self.image_preview = Some(preview);
+                }
             }
         }
     }
@@ -9024,6 +9278,8 @@ impl RemindersApp {
         let mut new_autostart: Option<bool> = None;
         #[cfg(not(target_os = "android"))]
         let mut new_close_to_tray: Option<bool> = None;
+        #[cfg(not(target_os = "android"))]
+        let mut pending_disable_startup: Option<StartupSetting> = None;
         let mut new_theme: Option<ThemeMode> = None;
         let mut theme_mode = self.store.settings.theme;
         let mut new_language: Option<Language> = None;
@@ -9110,13 +9366,25 @@ impl RemindersApp {
                                 widgets::section_label(ui, tr.section_startup);
                                 ui.add_space(4.0);
 
-                                setting_row(ui, tr.autostart_title, tr.autostart_desc, |ui| {
-                                    let mut value = autostart_enabled;
-                                    if widgets::toggle(ui, &mut value, tr.autostart_title).changed()
-                                    {
-                                        new_autostart = Some(value);
-                                    }
-                                });
+                                setting_row_with_badge(
+                                    ui,
+                                    tr.autostart_title,
+                                    Some(tr.startup_badge_recommended),
+                                    tr.autostart_desc,
+                                    |ui| {
+                                        let mut value = autostart_enabled;
+                                        if widgets::toggle(ui, &mut value, tr.autostart_title)
+                                            .changed()
+                                        {
+                                            if value {
+                                                new_autostart = Some(true);
+                                            } else {
+                                                pending_disable_startup =
+                                                    Some(StartupSetting::Autostart);
+                                            }
+                                        }
+                                    },
+                                );
 
                                 ui.add_space(8.0);
                                 let close_desc = if tray_available {
@@ -9124,17 +9392,28 @@ impl RemindersApp {
                                 } else {
                                     tr.close_to_tray_desc_no_tray
                                 };
-                                setting_row(ui, tr.close_to_tray_title, close_desc, |ui| {
-                                    let mut value = close_to_tray;
-                                    let response =
-                                        widgets::toggle(ui, &mut value, tr.close_to_tray_title);
-                                    if response.changed() && tray_available {
-                                        new_close_to_tray = Some(value);
-                                    }
-                                    if !tray_available {
-                                        response.on_hover_text(tr.tray_unavailable_tip);
-                                    }
-                                });
+                                setting_row_with_badge(
+                                    ui,
+                                    tr.close_to_tray_title,
+                                    Some(tr.startup_badge_extremely_recommended),
+                                    close_desc,
+                                    |ui| {
+                                        let mut value = close_to_tray;
+                                        let response =
+                                            widgets::toggle(ui, &mut value, tr.close_to_tray_title);
+                                        if response.changed() && tray_available {
+                                            if value {
+                                                new_close_to_tray = Some(true);
+                                            } else {
+                                                pending_disable_startup =
+                                                    Some(StartupSetting::CloseToTray);
+                                            }
+                                        }
+                                        if !tray_available {
+                                            response.on_hover_text(tr.tray_unavailable_tip);
+                                        }
+                                    },
+                                );
 
                                 ui.add_space(18.0);
                             }
@@ -10032,6 +10311,10 @@ impl RemindersApp {
         if let Some(value) = new_close_to_tray {
             self.apply_close_to_tray(value);
         }
+        #[cfg(not(target_os = "android"))]
+        if let Some(setting) = pending_disable_startup {
+            self.confirm_disable_startup = Some(setting);
+        }
         if let Some(mode) = new_theme {
             self.apply_theme(ctx, mode);
         }
@@ -10495,6 +10778,7 @@ fn free_game_card_ui(
     store_icon: Option<&TextureHandle>,
     date_format: DateFormat,
     time_format: TimeFormat,
+    preview: &mut Option<ImagePreview>,
 ) -> bool {
     let mut open_clicked = false;
     let fill = if upcoming {
@@ -10515,12 +10799,20 @@ fn free_game_card_ui(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                free_game_cover_ui(
+                let cover_response = free_game_cover_ui(
                     ui,
                     cover,
                     Vec2::new(GAME_CARD_IMAGE_W, GAME_CARD_IMAGE_H),
                     10,
                 );
+                if cover_response.clicked() {
+                    if let Some(texture) = cover {
+                        *preview = Some(ImagePreview {
+                            texture: texture.clone(),
+                            title: game.title.clone(),
+                        });
+                    }
+                }
                 ui.add_space(14.0);
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width());
@@ -10653,6 +10945,16 @@ fn free_game_card_ui(
 }
 
 fn setting_row(ui: &mut Ui, title: &str, description: &str, toggle: impl FnOnce(&mut Ui)) {
+    setting_row_with_badge(ui, title, None, description, toggle);
+}
+
+fn setting_row_with_badge(
+    ui: &mut Ui,
+    title: &str,
+    badge: Option<&str>,
+    description: &str,
+    toggle: impl FnOnce(&mut Ui),
+) {
     egui::Frame::new()
         .fill(theme::p().surface_2)
         .corner_radius(theme::rounded(12))
@@ -10665,11 +10967,22 @@ fn setting_row(ui: &mut Ui, title: &str, description: &str, toggle: impl FnOnce(
                     toggle(ui);
                     ui.add_space(6.0);
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                        ui.label(
-                            RichText::new(title)
-                                .font(theme::semibold(13.5))
-                                .color(theme::p().text),
-                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                RichText::new(title)
+                                    .font(theme::semibold(13.5))
+                                    .color(theme::p().text),
+                            );
+                            if let Some(badge) = badge {
+                                widgets::chip(
+                                    ui,
+                                    badge,
+                                    theme::p().success_bright,
+                                    theme::success_soft(),
+                                    Some(theme::alpha(theme::p().success, 100)),
+                                );
+                            }
+                        });
                         ui.add(
                             Label::new(
                                 RichText::new(description)
@@ -11059,6 +11372,7 @@ fn notification_thumb_ui(
                 .fit_to_exact_size(size)
                 .maintain_aspect_ratio(false)
                 .uv(uv)
+                .sense(Sense::click())
                 .corner_radius(theme::rounded(10))
                 .bg_fill(theme::p().surface_2),
         );
@@ -11068,7 +11382,7 @@ fn notification_thumb_ui(
             Stroke::new(1.0, theme::p().border),
             egui::StrokeKind::Inside,
         );
-        response
+        response.on_hover_cursor(egui::CursorIcon::ZoomIn)
     } else {
         let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter();
@@ -11120,6 +11434,7 @@ fn free_game_cover_ui(
                 .fit_to_exact_size(size)
                 .maintain_aspect_ratio(false)
                 .uv(uv)
+                .sense(Sense::click())
                 .corner_radius(theme::rounded(radius))
                 .bg_fill(theme::p().surface_2),
         );
@@ -11129,7 +11444,7 @@ fn free_game_cover_ui(
             Stroke::new(1.0, theme::p().border),
             egui::StrokeKind::Inside,
         );
-        response
+        response.on_hover_cursor(egui::CursorIcon::ZoomIn)
     } else {
         let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter();
@@ -11153,7 +11468,7 @@ fn free_game_cover_ui(
 
 /// Desenha uma imagem preenchendo o retângulo (corte proporcional "cover").
 fn draw_cover_image(ui: &mut Ui, texture: &TextureHandle, size: Vec2) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let tex_size = texture.resolution_vec2();
     let uv = if tex_size.x > 0.0 && tex_size.y > 0.0 {
         let scale = (size.x / tex_size.x).max(size.y / tex_size.y);
@@ -11176,7 +11491,7 @@ fn draw_cover_image(ui: &mut Ui, texture: &TextureHandle, size: Vec2) -> egui::R
         Stroke::new(1.0, theme::p().border),
         egui::StrokeKind::Inside,
     );
-    response
+    response.on_hover_cursor(egui::CursorIcon::ZoomIn)
 }
 
 fn truncate_chars(text: &str, max_chars: usize) -> String {
@@ -11248,19 +11563,11 @@ fn display_link(link: &str) -> String {
         }
     }
     let text = text.trim_end_matches('/');
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => {
-            let mut result: String = first.to_uppercase().collect();
-            result.push_str(chars.as_str());
-            if result.chars().count() > 42 {
-                let cut: String = result.chars().take(39).collect();
-                format!("{cut}...")
-            } else {
-                result
-            }
-        }
-        None => String::new(),
+    if text.chars().count() > 42 {
+        let cut: String = text.chars().take(39).collect();
+        format!("{cut}...")
+    } else {
+        text.to_string()
     }
 }
 

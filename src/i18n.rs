@@ -1973,6 +1973,8 @@ define_tr! {
     close_to_tray_desc: "When you close the window, the app stays active in the tray to alert you about reminders. To exit, use “Quit” in the tray menu.", "Ao fechar a janela, o app segue ativo na bandeja para avisar dos lembretes. Para encerrar, use “Sair” no menu da bandeja.", "Al cerrar la ventana, la app sigue activa en la bandeja para avisarte de los recordatorios. Para salir, usa “Salir” en el menú de la bandeja.";
     close_to_tray_desc_no_tray: "The system tray is not available in this environment, so the app will need to exit when the window is closed.", "A bandeja do sistema não está disponível neste ambiente, então o app precisará ser encerrado ao fechar a janela.", "La bandeja del sistema no está disponible en este entorno, así que la app tendrá que cerrarse al cerrar la ventana.";
     tray_unavailable_tip: "System tray unavailable", "Bandeja do sistema indisponível", "Bandeja del sistema no disponible";
+    startup_badge_recommended: "Recommended", "Recomendado", "Recomendado";
+    startup_badge_extremely_recommended: "Extremely recommended", "Extremamente recomendado", "Extremadamente recomendado";
     section_notification_delivery: "NOTIFICATIONS", "NOTIFICAÇÕES", "NOTIFICACIONES";
     notification_delivery_title: "How notifications are shown", "Como as notificações são exibidas", "Cómo se muestran las notificaciones";
     notification_delivery_desc: "Choose whether local alerts appear as Windows notifications, in-app popups, or both. Free game alerts use the same delivery choice.", "Escolha se os avisos locais aparecem como notificações do Windows, popups no app ou ambos. Os alertas de jogos grátis usam a mesma escolha.", "Elige si los avisos locales aparecen como notificaciones de Windows, ventanas emergentes en la app o ambos. Los avisos de juegos gratis usan la misma elección.";
@@ -2118,6 +2120,11 @@ define_tr! {
     close_to_tray_off: "When you close the window, Memori will exit.", "Ao fechar a janela, o Memori será encerrado.", "Al cerrar la ventana, Memori se cerrará.";
     tray_hint_title: "Memori keeps running", "O Memori continua rodando", "Memori sigue ejecutándose";
     tray_hint_body: "Reminders stay active in the background. To open it again, click the tray icon. To exit, use “Quit” in the tray menu.", "Os lembretes seguem ativos em segundo plano. Para abrir de novo, clique no ícone da bandeja. Para encerrar, use “Sair” no menu da bandeja.", "Los recordatorios siguen activos en segundo plano. Para abrirla de nuevo, haz clic en el icono de la bandeja. Para salir, usa “Salir” en el menú de la bandeja.";
+    autostart_disable_title: "Turn off automatic startup?", "Desativar a inicialização automática?", "¿Desactivar el inicio automático?";
+    autostart_disable_body: "If you turn this off, you will need to open Memori manually every time you turn on the computer to receive reminders and calendar alerts.", "Se desativar, será preciso abrir o Memori manualmente todo início do computador para receber lembretes e avisos do calendário.", "Si lo desactivas, tendrás que abrir Memori manualmente cada vez que enciendas el equipo para recibir recordatorios y avisos del calendario.";
+    close_to_tray_disable_title: "Turn off background mode?", "Desativar o modo em segundo plano?", "¿Desactivar el modo en segundo plano?";
+    close_to_tray_disable_body: "Without running in the background, you will not receive notifications after closing the window — you will need to keep Memori open in the foreground to be alerted.", "Sem continuar em segundo plano, você não receberá notificações depois de fechar a janela — será preciso manter o Memori aberto em primeiro plano para ser avisado.", "Sin seguir en segundo plano, no recibirás notificaciones después de cerrar la ventana: tendrás que mantener Memori abierto en primer plano para recibir avisos.";
+    startup_disable_confirm: "Turn off", "Desativar", "Desactivar";
 
     // ----- Armazenamento / backups -----
     untitled_reminder: "Untitled", "Sem título", "Sin título";
