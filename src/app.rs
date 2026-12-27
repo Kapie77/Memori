@@ -4692,11 +4692,26 @@ impl RemindersApp {
                         .stroke(Stroke::new(1.0, theme::p().border))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.label(
-                                RichText::new(pack.name)
-                                    .font(theme::semibold(15.0))
-                                    .color(theme::p().text),
-                            );
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(pack.name)
+                                        .font(theme::semibold(15.0))
+                                        .color(theme::p().text),
+                                );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
+                                    }
+                                });
+                            });
                             ui.add_space(2.0);
                             ui.add(
                                 Label::new(
@@ -4707,7 +4722,7 @@ impl RemindersApp {
                                 .wrap(),
                             );
                             ui.add_space(8.0);
-                            ui.horizontal_wrapped(|ui| {
+                            ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                                 if widgets::chip_link_expand(
                                     ui,
@@ -4729,28 +4744,6 @@ impl RemindersApp {
                                         theme::p().surface_2,
                                         Some(theme::alpha(theme::p().success, 120)),
                                     );
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_deactivate,
-                                        ButtonKind::Secondary,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        deactivate_pack = Some(pack.id.to_string());
-                                    }
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_remove,
-                                        ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove_pack = Some(pack.id.to_string());
-                                    }
                                 } else if disabled {
                                     widgets::chip(
                                         ui,
@@ -4759,52 +4752,33 @@ impl RemindersApp {
                                         theme::p().surface_2,
                                         Some(theme::p().border),
                                     );
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_activate,
-                                        ButtonKind::Primary,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        activate_pack = Some(pack.id.to_string());
-                                    }
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_remove,
-                                        ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove_pack = Some(pack.id.to_string());
-                                    }
-                                } else {
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_activate,
-                                        ButtonKind::Primary,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        activate_pack = Some(pack.id.to_string());
-                                    }
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.builtin_remove,
-                                        ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove_pack = Some(pack.id.to_string());
-                                    }
                                 }
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    if active {
+                                        if widgets::button_sized(
+                                            ui,
+                                            tr.builtin_deactivate,
+                                            ButtonKind::Secondary,
+                                            32.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            deactivate_pack = Some(pack.id.to_string());
+                                        }
+                                    } else if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_activate,
+                                        ButtonKind::Primary,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        activate_pack = Some(pack.id.to_string());
+                                    }
+                                });
                             });
                             if expanded {
                                 ui.add_space(10.0);
