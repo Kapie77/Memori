@@ -22,6 +22,7 @@ pub const WESTERN_PACK: &str = "western";
 pub const BRAZIL_PACK: &str = "brazil";
 pub const ISLAMIC_PACK: &str = "islamic";
 pub const CHINESE_PACK: &str = "chinese";
+pub const CATHOLIC_PACK: &str = "catholic";
 pub const IMPORTED_SOURCE: &str = "import";
 
 pub const MAX_IMPORT_EVENTS: usize = 2000;
@@ -126,6 +127,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
     let src_brazil = Some(BRAZIL_PACK.to_string());
     let src_islamic = Some(ISLAMIC_PACK.to_string());
     let src_chinese = Some(CHINESE_PACK.to_string());
+    let src_catholic = Some(CATHOLIC_PACK.to_string());
 
     let western = vec![
         CalendarEvent::new_annual(
@@ -518,6 +520,186 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
         ),
     ];
 
+    let catholic = vec![
+        CalendarEvent::new_annual(
+            tr.pack_catholic_mary_title,
+            tr.pack_catholic_mary_desc,
+            1,
+            1,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_epiphany_title,
+            tr.pack_catholic_epiphany_desc,
+            1,
+            6,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_ash_wednesday_title,
+            tr.pack_catholic_ash_wednesday_desc,
+            -46,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_palm_sunday_title,
+            tr.pack_catholic_palm_sunday_desc,
+            -7,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_holy_thursday_title,
+            tr.pack_catholic_holy_thursday_desc,
+            -3,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_good_friday_title,
+            tr.pack_catholic_good_friday_desc,
+            -2,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_easter_title,
+            tr.pack_catholic_easter_desc,
+            0,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_divine_mercy_title,
+            tr.pack_catholic_divine_mercy_desc,
+            7,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_ascension_title,
+            tr.pack_catholic_ascension_desc,
+            42,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_pentecost_title,
+            tr.pack_catholic_pentecost_desc,
+            49,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_trinity_title,
+            tr.pack_catholic_trinity_desc,
+            56,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::with_easter(
+            tr.pack_catholic_corpus_christi_title,
+            tr.pack_catholic_corpus_christi_desc,
+            60,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_assumption_title,
+            tr.pack_catholic_assumption_desc,
+            8,
+            15,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_all_saints_title,
+            tr.pack_catholic_all_saints_desc,
+            11,
+            1,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_all_souls_title,
+            tr.pack_catholic_all_souls_desc,
+            11,
+            2,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_immaculate_title,
+            tr.pack_catholic_immaculate_desc,
+            12,
+            8,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_catholic_christmas_title,
+            tr.pack_catholic_christmas_desc,
+            12,
+            25,
+            9,
+            0,
+            None,
+            src_catholic.clone(),
+            now,
+        ),
+    ];
+
     vec![
         CalendarPack {
             id: WESTERN_PACK,
@@ -542,6 +724,12 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             name: tr.builtin_chinese_name,
             description: tr.builtin_chinese_desc,
             events: chinese,
+        },
+        CalendarPack {
+            id: CATHOLIC_PACK,
+            name: tr.builtin_catholic_name,
+            description: tr.builtin_catholic_desc,
+            events: catholic,
         },
     ]
 }
@@ -1147,15 +1335,17 @@ mod tests {
     fn easter_and_builtin_packs() {
         let packs_en = builtin_packs(Language::En);
         let packs_pt = builtin_packs(Language::PtBr);
-        assert_eq!(packs_en.len(), 4);
+        assert_eq!(packs_en.len(), 5);
         assert_eq!(packs_en[0].id, WESTERN_PACK);
         assert_eq!(packs_en[1].id, BRAZIL_PACK);
         assert_eq!(packs_en[2].id, ISLAMIC_PACK);
         assert_eq!(packs_en[3].id, CHINESE_PACK);
+        assert_eq!(packs_en[4].id, CATHOLIC_PACK);
         assert_eq!(packs_en[0].events.len(), 5);
         assert_eq!(packs_en[1].events.len(), 11);
         assert_eq!(packs_en[2].events.len(), 10);
         assert_eq!(packs_en[3].events.len(), 9);
+        assert_eq!(packs_en[4].events.len(), 17);
         assert_eq!(packs_pt[1].name, "Feriados Brasileiros");
         assert_ne!(packs_en[0].name, packs_pt[0].name);
 
@@ -1357,6 +1547,103 @@ mod tests {
     }
 
     #[test]
+    fn catholic_pack_dates_and_export_roundtrip() {
+        let packs = builtin_packs(Language::PtBr);
+        let catholic = &packs[4];
+        assert_eq!(catholic.id, CATHOLIC_PACK);
+        assert_eq!(catholic.name, "Calendário Litúrgico Católico");
+        assert_eq!(catholic.events.len(), 17);
+        assert!(catholic.events.iter().all(|event| event.image.is_none()
+            && event.source.as_deref() == Some(CATHOLIC_PACK)
+            && (event.hour, event.minute) == (9, 0)));
+
+        let expected = [
+            (CalendarRule::Annual { month: 1, day: 1 }, (2027, 1, 1)),
+            (CalendarRule::Annual { month: 1, day: 6 }, (2027, 1, 6)),
+            (CalendarRule::Easter { offset_days: -46 }, (2027, 2, 10)),
+            (CalendarRule::Easter { offset_days: -7 }, (2027, 3, 21)),
+            (CalendarRule::Easter { offset_days: -3 }, (2027, 3, 25)),
+            (CalendarRule::Easter { offset_days: -2 }, (2027, 3, 26)),
+            (CalendarRule::Easter { offset_days: 0 }, (2027, 3, 28)),
+            (CalendarRule::Easter { offset_days: 7 }, (2027, 4, 4)),
+            (CalendarRule::Easter { offset_days: 42 }, (2027, 5, 9)),
+            (CalendarRule::Easter { offset_days: 49 }, (2027, 5, 16)),
+            (CalendarRule::Easter { offset_days: 56 }, (2027, 5, 23)),
+            (CalendarRule::Easter { offset_days: 60 }, (2027, 5, 27)),
+            (CalendarRule::Annual { month: 8, day: 15 }, (2027, 8, 15)),
+            (CalendarRule::Annual { month: 11, day: 1 }, (2027, 11, 1)),
+            (CalendarRule::Annual { month: 11, day: 2 }, (2027, 11, 2)),
+            (CalendarRule::Annual { month: 12, day: 8 }, (2027, 12, 8)),
+            (CalendarRule::Annual { month: 12, day: 25 }, (2027, 12, 25)),
+        ];
+        let jan1 = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        for (rule, (year, month, day)) in expected {
+            let event = catholic
+                .events
+                .iter()
+                .find(|event| event.rule == rule)
+                .unwrap();
+            let date = chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap();
+            assert_eq!(event.date_in_year(year), Some(date));
+            assert_eq!(event.next_occurrence(jan1), Some(date));
+            assert!(event.occurs_on(date));
+        }
+        assert_eq!(
+            catholic
+                .events
+                .iter()
+                .filter(|event| !event.rule.is_movable())
+                .count(),
+            7
+        );
+        assert_eq!(
+            catholic
+                .events
+                .iter()
+                .filter(|event| event.rule.is_movable())
+                .count(),
+            10
+        );
+
+        // Datas móveis acompanham a Páscoa em outros anos.
+        let ash = catholic
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::Easter { offset_days: -46 })
+            .unwrap();
+        assert_eq!(
+            ash.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 2, 18)
+        );
+        assert_eq!(
+            ash.date_in_year(2025),
+            chrono::NaiveDate::from_ymd_opt(2025, 3, 5)
+        );
+        let ascension = catholic
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::Easter { offset_days: 42 })
+            .unwrap();
+        assert_eq!(
+            ascension.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 5, 17)
+        );
+
+        let tr = Language::PtBr.tr();
+        let dir = std::env::temp_dir().join(format!("rc-cal-catholic-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catholic.json");
+        export_events(&path, &catholic.events, Some("Católico")).unwrap();
+        let imported = import_calendar_file(&path, tr).unwrap();
+        assert_eq!(imported.events.len(), 17);
+        assert!(imported.events.iter().any(|event| event.rule
+            == CalendarRule::Easter { offset_days: 42 }
+            && event.source.as_deref() == Some(CATHOLIC_PACK)));
+        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn brazilian_pack_uses_its_own_images() {
         let packs = builtin_packs(Language::PtBr);
         let western = &packs[0];
@@ -1450,6 +1737,11 @@ mod tests {
         assert_eq!(remove_pack(&mut events, CHINESE_PACK), 9);
         let removed = remove_pack(&mut events, WESTERN_PACK);
         assert_eq!(removed, 5);
+        assert!(events.is_empty());
+        let added_catholic = activate_pack(&mut events, &packs[4], now);
+        assert_eq!(added_catholic, 17);
+        assert!(pack_active(&events, CATHOLIC_PACK));
+        assert_eq!(remove_pack(&mut events, CATHOLIC_PACK), 17);
         assert!(events.is_empty());
     }
 

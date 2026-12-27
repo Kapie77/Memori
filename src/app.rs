@@ -4781,16 +4781,29 @@ impl RemindersApp {
                                     {
                                         remove_pack = Some(pack.id.to_string());
                                     }
-                                } else if widgets::button_sized(
-                                    ui,
-                                    tr.builtin_activate,
-                                    ButtonKind::Primary,
-                                    32.0,
-                                    12.0,
-                                )
-                                .clicked()
-                                {
-                                    activate_pack = Some(pack.id.to_string());
+                                } else {
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_activate,
+                                        ButtonKind::Primary,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        activate_pack = Some(pack.id.to_string());
+                                    }
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
+                                    }
                                 }
                             });
                             if expanded {
