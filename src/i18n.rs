@@ -1258,6 +1258,16 @@ impl Tr {
         }
     }
 
+    /// Nome do mês no calendário lunar chinês (1 = primeiro mês ... 12 = décimo segundo).
+    pub fn chinese_month_name(&self, month: u32) -> String {
+        let month = month.clamp(1, 12);
+        match self.lang {
+            Language::En => format!("Month {month}"),
+            Language::PtBr => format!("Mês {month}"),
+            Language::Es => format!("Mes {month}"),
+        }
+    }
+
     pub fn month_short(&self, month: u32) -> &'static str {
         let index = (month.clamp(1, 12) - 1) as usize;
         const EN: [&str; 12] = [
@@ -1801,6 +1811,7 @@ impl Tr {
             Some("western") => Some(self.builtin_western_name.to_string()),
             Some("brazil") => Some(self.builtin_brazil_name.to_string()),
             Some("islamic") => Some(self.builtin_islamic_name.to_string()),
+            Some("chinese") => Some(self.builtin_chinese_name.to_string()),
             Some("import") => Some(self.event_source_imported.to_string()),
             Some(other) if !other.is_empty() => Some(other.to_string()),
             _ => None,
@@ -2153,9 +2164,13 @@ define_tr! {
     event_date_mode_easter: "Based on Easter", "Baseada na Páscoa", "Basada en Pascua";
     event_date_mode_weekday: "Weekday of month", "Dia da semana do mês", "Día de la semana del mes";
     event_date_mode_hijri: "Islamic (Hijri) calendar", "Calendário islâmico (Hijri)", "Calendario islámico (Hijri)";
+    event_date_mode_chinese: "Chinese lunar calendar", "Calendário lunar chinês", "Calendario lunar chino";
+    event_date_mode_qingming: "Qingming (solar term)", "Qingming (termo solar)", "Qingming (término solar)";
     event_movable_badge: "Movable date", "Data móvel", "Fecha móvil";
-    event_movable_desc: "Movable dates change every year according to Easter, the weekday of the month or the Islamic calendar.", "Datas móveis mudam a cada ano conforme a Páscoa, o dia da semana do mês ou o calendário islâmico.", "Las fechas móviles cambian cada año según la Pascua, el día de la semana del mes o el calendario islámico.";
+    event_movable_desc: "Movable dates change every year according to Easter, the weekday of the month, the Islamic calendar or the Chinese lunar calendar.", "Datas móveis mudam a cada ano conforme a Páscoa, o dia da semana do mês, o calendário islâmico ou o calendário lunar chinês.", "Las fechas móviles cambian cada año según la Pascua, el día de la semana del mes, el calendario islámico o el calendario lunar chino.";
     event_hijri_note: "Based on the Umm al-Qura lunar calendar. The Hijri year is about 11 days shorter, so the Gregorian date changes every year.", "Baseado no calendário lunar Umm al-Qura. O ano Hijri é cerca de 11 dias mais curto, por isso a data gregoriana muda a cada ano.", "Basado en el calendario lunar Umm al-Qura. El año Hijri es unos 11 días más corto, por eso la fecha gregoriana cambia cada año.";
+    event_chinese_note: "Based on the Chinese lunisolar calendar (UTC+8). Some years have a leap month. Day 30 is adjusted to the last day when the month has 29 days.", "Baseado no calendário lunissolar chinês (UTC+8). Alguns anos têm mês intercalar. O dia 30 é ajustado ao último dia quando o mês tem 29 dias.", "Basado en el calendario lunisolar chino (UTC+8). Algunos años tienen mes intercalar. El día 30 se ajusta al último día cuando el mes tiene 29 días.";
+    event_qingming_note: "Qingming is a solar term and falls on April 4 or 5, depending on the year.", "Qingming é um termo solar e ocorre em 4 ou 5 de abril, conforme o ano.", "Qingming es un término solar y cae el 4 o 5 de abril, según el año.";
     event_easter_days_label: "Days from Easter Sunday", "Dias em relação ao Domingo de Páscoa", "Días respecto al Domingo de Pascua";
     event_easter_before: "Before", "Antes", "Antes";
     event_easter_after: "After", "Depois", "Después";
@@ -2197,6 +2212,8 @@ define_tr! {
     builtin_brazil_desc: "Brazilian national holidays, including movable dates such as Carnival, Good Friday and Easter, plus Christmas.", "Feriados nacionais do Brasil, incluindo datas móveis como Carnaval, Paixão de Cristo e Páscoa, além do Natal.", "Feriados nacionales de Brasil, incluidas fechas móviles como Carnaval, Viernes Santo y Pascua, además de Navidad.";
     builtin_islamic_name: "Islamic Calendar (Hijri)", "Calendário Islâmico (Hijri)", "Calendario Islámico (Hijri)";
     builtin_islamic_desc: "Hijri lunar calendar (Umm al-Qura) with Ramadan, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid and other dates. Dates move earlier each year.", "Calendário lunar Hijri (Umm al-Qura) com Ramadã, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid e outras datas. As datas mudam de ano a ano.", "Calendario lunar Hijri (Umm al-Qura) con Ramadán, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid y otras fechas. Las fechas se adelantan cada año.";
+    builtin_chinese_name: "Chinese Holidays", "Feriados Chineses", "Feriados Chinos";
+    builtin_chinese_desc: "Chinese public holidays and traditional festivals, including Spring Festival, Qingming, Dragon Boat, Mid-Autumn, National Day and Double Ninth. Includes 2027 official days off; most dates follow the lunisolar calendar and change every year.", "Feriados públicos e festivais tradicionais da China, incluindo Ano Novo Chinês, Qingming, Barco-Dragão, Meio-Outono, Dia Nacional e Duplo Nove. Inclui as folgas oficiais de 2027; a maioria das datas segue o calendário lunissolar e muda a cada ano.", "Fiestas públicas y festivales tradicionales de China, incluidos Año Nuevo Chino, Qingming, Barco Dragón, Medio Otoño, Día Nacional y Doble Nueve. Incluye los días libres oficiales de 2027; la mayoría de las fechas siguen el calendario lunisolar y cambian cada año.";
     import_url_label: "Calendar address (JSON or ICS)", "Endereço do calendário (JSON ou ICS)", "Dirección del calendario (JSON o ICS)";
     import_url_hint: "https://example.com/calendar.ics", "https://exemplo.com/calendario.ics", "https://ejemplo.com/calendario.ics";
     import_url_button: "Import from URL", "Importar da internet", "Importar desde URL";
@@ -2271,6 +2288,24 @@ define_tr! {
     pack_islamic_ashura_desc: "Tenth day of Muharram.", "Décimo dia de Muharram.", "Décimo día de Muharram.";
     pack_islamic_mawlid_title: "Mawlid", "Mawlid", "Mawlid";
     pack_islamic_mawlid_desc: "Birthday of the Prophet Muhammad — 12 Rabi' al-Awwal.", "Nascimento do Profeta Muhammad — 12 Rabi' al-Awwal.", "Nacimiento del Profeta Mahoma — 12 Rabi' al-Awwal.";
+    pack_chinese_newyear_title: "New Year's Day", "Ano Novo (1º de janeiro)", "Año Nuevo (1 de enero)";
+    pack_chinese_newyear_desc: "Official public holiday in China. In 2027, days off from January 1 to 3 (3 days), with no compensatory workdays.", "Feriado público oficial na China. Em 2027, folga de 1 a 3 de janeiro (3 dias), sem dias de trabalho compensatório.", "Día festivo oficial en China. En 2027, descanso del 1 al 3 de enero (3 días), sin días de trabajo compensatorio.";
+    pack_chinese_eve_title: "Chinese New Year's Eve", "Véspera do Ano Novo Chinês", "Víspera del Año Nuevo Chino";
+    pack_chinese_eve_desc: "Last day of the lunar year (除夕). In 2027, the official Spring Festival holiday runs from February 5 to 13 (9 days), with compensatory workdays on January 31 and February 14.", "Último dia do ano lunar (除夕). Em 2027, o feriado oficial do Ano Novo Chinês vai de 5 a 13 de fevereiro (9 dias), com dias de trabalho compensatório em 31 de janeiro e 14 de fevereiro.", "Último día del año lunar (除夕). En 2027, el festivo oficial del Año Nuevo Chino va del 5 al 13 de febrero (9 días), con días de trabajo compensatorio el 31 de enero y el 14 de febrero.";
+    pack_chinese_cny_title: "Chinese New Year (Spring Festival)", "Ano Novo Chinês (Festival da Primavera)", "Año Nuevo Chino (Festival de la Primavera)";
+    pack_chinese_cny_desc: "First day of the first lunar month (春节). In 2027, the official holiday runs from February 5 to 13 (9 days), with compensatory workdays on January 31 and February 14.", "Primeiro dia do primeiro mês lunar (春节). Em 2027, o feriado oficial vai de 5 a 13 de fevereiro (9 dias), com dias de trabalho compensatório em 31 de janeiro e 14 de fevereiro.", "Primer día del primer mes lunar (春节). En 2027, el festivo oficial va del 5 al 13 de febrero (9 días), con días de trabajo compensatorio el 31 de enero y el 14 de febrero.";
+    pack_chinese_qingming_title: "Qingming Festival", "Festival Qingming", "Festival Qingming";
+    pack_chinese_qingming_desc: "Tomb-Sweeping Day, a solar-term festival (清明节). In 2027, days off from April 3 to 5 (3 days), with no compensatory workdays.", "Dia da Varredura de Túmulos, festival ligado ao termo solar (清明节). Em 2027, folga de 3 a 5 de abril (3 dias), sem dias de trabalho compensatório.", "Día de la Limpieza de Tumbas, festival ligado al término solar (清明节). En 2027, descanso del 3 al 5 de abril (3 días), sin días de trabajo compensatorio.";
+    pack_chinese_labor_title: "Labor Day", "Dia do Trabalho", "Día del Trabajo";
+    pack_chinese_labor_desc: "International Workers' Day. In 2027, days off from May 1 to 5 (5 days), with a compensatory workday on May 8.", "Dia Internacional dos Trabalhadores. Em 2027, folga de 1 a 5 de maio (5 dias), com dia de trabalho compensatório em 8 de maio.", "Día Internacional de los Trabajadores. En 2027, descanso del 1 al 5 de mayo (5 días), con día de trabajo compensatorio el 8 de mayo.";
+    pack_chinese_dragon_title: "Dragon Boat Festival", "Festival do Barco-Dragão", "Festival del Barco Dragón";
+    pack_chinese_dragon_desc: "Fifth day of the fifth lunar month (端午节). In 2027, a single day off on June 9.", "Quinto dia do quinto mês lunar (端午节). Em 2027, folga em 9 de junho (1 dia).", "Quinto día del quinto mes lunar (端午节). En 2027, descanso el 9 de junio (1 día).";
+    pack_chinese_autumn_title: "Mid-Autumn Festival", "Festival do Meio-Outono", "Festival del Medio Otoño";
+    pack_chinese_autumn_desc: "Fifteenth day of the eighth lunar month (中秋节). In 2027, a single day off on September 15.", "Décimo quinto dia do oitavo mês lunar (中秋节). Em 2027, folga em 15 de setembro (1 dia).", "Decimoquinto día del octavo mes lunar (中秋节). En 2027, descanso el 15 de septiembre (1 día).";
+    pack_chinese_national_title: "National Day (Golden Week)", "Dia Nacional (Semana Dourada)", "Día Nacional (Semana Dorada)";
+    pack_chinese_national_desc: "Founding of the People's Republic of China (国庆节). In 2027, days off from October 1 to 7 (7 days), with compensatory workdays on September 26 and October 9.", "Fundação da República Popular da China (国庆节). Em 2027, folga de 1 a 7 de outubro (7 dias), com dias de trabalho compensatório em 26 de setembro e 9 de outubro.", "Fundación de la República Popular China (国庆节). En 2027, descanso del 1 al 7 de octubre (7 días), con días de trabajo compensatorio el 26 de septiembre y el 9 de octubre.";
+    pack_chinese_double_ninth_title: "Double Ninth Festival (Chongyang)", "Festival Chongyang (Duplo Nove)", "Festival del Doble Nueve (Chongyang)";
+    pack_chinese_double_ninth_desc: "Ninth day of the ninth lunar month (重阳节). Traditional festival; not a public holiday in mainland China.", "Nono dia do nono mês lunar (重阳节). Festival tradicional; não é feriado público na China continental.", "Noveno día del noveno mes lunar (重阳节). Festival tradicional; no es festivo público en China continental.";
 
     // ----- Free Games -----
     free_games_title: "Free Games", "Jogos Grátis", "Juegos Gratis";

@@ -14,6 +14,7 @@ mod autostart;
 #[cfg(target_os = "android")]
 mod background;
 mod calendar;
+mod chinese;
 mod freegames;
 mod hijri;
 mod i18n;

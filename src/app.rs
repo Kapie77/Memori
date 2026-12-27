@@ -162,6 +162,8 @@ enum EventDateMode {
     Easter,
     NthWeekday,
     Hijri,
+    ChineseLunar,
+    Qingming,
 }
 
 struct EventEditorState {
@@ -179,6 +181,8 @@ struct EventEditorState {
     nth: i32,
     hijri_month: u32,
     hijri_day: u32,
+    chinese_month: u32,
+    chinese_day: u32,
     image: Option<String>,
     sound: Option<NotificationSound>,
     sound_custom: Option<String>,
@@ -190,6 +194,9 @@ impl EventEditorState {
     fn new(date: NaiveDate) -> Self {
         let (hijri_month, hijri_day) = crate::hijri::gregorian_to_hijri(date)
             .map(|(_, month, day)| (month, day))
+            .unwrap_or((1, 1));
+        let (chinese_month, chinese_day) = crate::chinese::gregorian_to_lunar(date)
+            .map(|(_, month, day, _)| (month, day))
             .unwrap_or((1, 1));
         Self {
             target: EditorTarget::New,
@@ -206,6 +213,8 @@ impl EventEditorState {
             nth: ((date.day() - 1) / 7 + 1) as i32,
             hijri_month,
             hijri_day,
+            chinese_month,
+            chinese_day,
             image: None,
             sound: None,
             sound_custom: None,
@@ -219,57 +228,105 @@ impl EventEditorState {
         let (hijri_default_month, hijri_default_day) = crate::hijri::gregorian_to_hijri(today)
             .map(|(_, month, day)| (month, day))
             .unwrap_or((1, 1));
+        let (chinese_default_month, chinese_default_day) =
+            crate::chinese::gregorian_to_lunar(today)
+                .map(|(_, month, day, _)| (month, day))
+                .unwrap_or((1, 1));
         let fallback_date = event
             .date_in_year(today.year())
             .or_else(|| event.next_occurrence(today))
             .unwrap_or(today);
-        let (date_mode, month, day, easter_offset, weekday, nth, hijri_month, hijri_day) =
-            match event.rule {
-                CalendarRule::Annual { month, day } => (
-                    EventDateMode::Fixed,
-                    month,
-                    day,
-                    0,
-                    fallback_date.weekday().num_days_from_monday() as u32,
-                    ((fallback_date.day() - 1) / 7 + 1) as i32,
-                    hijri_default_month,
-                    hijri_default_day,
-                ),
-                CalendarRule::Easter { offset_days } => (
-                    EventDateMode::Easter,
-                    fallback_date.month(),
-                    fallback_date.day(),
-                    offset_days,
-                    fallback_date.weekday().num_days_from_monday() as u32,
-                    ((fallback_date.day() - 1) / 7 + 1) as i32,
-                    hijri_default_month,
-                    hijri_default_day,
-                ),
-                CalendarRule::NthWeekday {
-                    month,
-                    weekday,
-                    nth,
-                } => (
-                    EventDateMode::NthWeekday,
-                    month,
-                    fallback_date.day(),
-                    0,
-                    weekday,
-                    nth,
-                    hijri_default_month,
-                    hijri_default_day,
-                ),
-                CalendarRule::Hijri { month, day } => (
-                    EventDateMode::Hijri,
-                    fallback_date.month(),
-                    fallback_date.day(),
-                    0,
-                    fallback_date.weekday().num_days_from_monday() as u32,
-                    ((fallback_date.day() - 1) / 7 + 1) as i32,
-                    month,
-                    day,
-                ),
-            };
+        let fallback_weekday = fallback_date.weekday().num_days_from_monday() as u32;
+        let fallback_nth = ((fallback_date.day() - 1) / 7 + 1) as i32;
+        let (
+            date_mode,
+            month,
+            day,
+            easter_offset,
+            weekday,
+            nth,
+            hijri_month,
+            hijri_day,
+            chinese_month,
+            chinese_day,
+        ) = match event.rule {
+            CalendarRule::Annual { month, day } => (
+                EventDateMode::Fixed,
+                month,
+                day,
+                0,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+            CalendarRule::Easter { offset_days } => (
+                EventDateMode::Easter,
+                fallback_date.month(),
+                fallback_date.day(),
+                offset_days,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+            CalendarRule::NthWeekday {
+                month,
+                weekday,
+                nth,
+            } => (
+                EventDateMode::NthWeekday,
+                month,
+                fallback_date.day(),
+                0,
+                weekday,
+                nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+            CalendarRule::Hijri { month, day } => (
+                EventDateMode::Hijri,
+                fallback_date.month(),
+                fallback_date.day(),
+                0,
+                fallback_weekday,
+                fallback_nth,
+                month,
+                day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+            CalendarRule::ChineseLunar { month, day } => (
+                EventDateMode::ChineseLunar,
+                fallback_date.month(),
+                fallback_date.day(),
+                0,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                month,
+                day,
+            ),
+            CalendarRule::Qingming => (
+                EventDateMode::Qingming,
+                fallback_date.month(),
+                fallback_date.day(),
+                0,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+        };
         Self {
             target: EditorTarget::Existing(event.id),
             session: next_editor_session(),
@@ -285,6 +342,8 @@ impl EventEditorState {
             nth,
             hijri_month,
             hijri_day,
+            chinese_month,
+            chinese_day,
             image: event.image.clone(),
             sound: event.sound,
             sound_custom: event.sound_custom.clone(),
@@ -319,6 +378,11 @@ impl EventEditorState {
                 month: self.hijri_month.clamp(1, 12),
                 day: self.hijri_day.clamp(1, 30),
             },
+            EventDateMode::ChineseLunar => CalendarRule::ChineseLunar {
+                month: self.chinese_month.clamp(1, 12),
+                day: self.chinese_day.clamp(1, 30),
+            },
+            EventDateMode::Qingming => CalendarRule::Qingming,
         }
     }
 }
@@ -3348,19 +3412,11 @@ impl RemindersApp {
             ui.add_space(2.0);
             ui.vertical(|ui| {
                 ui.add_space(2.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    ui.label(
-                        RichText::new("Memori")
-                            .font(theme::semibold(16.5))
-                            .color(theme::p().text),
-                    );
-                    ui.label(
-                        RichText::new(format!("v{}", storage::APP_VERSION))
-                            .font(theme::regular(11.0))
-                            .color(theme::p().faint),
-                    );
-                });
+                ui.label(
+                    RichText::new("Memori")
+                        .font(theme::semibold(16.5))
+                        .color(theme::p().text),
+                );
                 ui.label(
                     RichText::new(tr.app_tagline)
                         .font(theme::regular(12.0))
@@ -7382,6 +7438,8 @@ impl RemindersApp {
                                 (EventDateMode::Easter, tr.event_date_mode_easter),
                                 (EventDateMode::NthWeekday, tr.event_date_mode_weekday),
                                 (EventDateMode::Hijri, tr.event_date_mode_hijri),
+                                (EventDateMode::ChineseLunar, tr.event_date_mode_chinese),
+                                (EventDateMode::Qingming, tr.event_date_mode_qingming),
                             ] {
                                 if widgets::selectable_chip(ui, label, editor.date_mode == mode)
                                     .clicked()
@@ -7657,6 +7715,72 @@ impl RemindersApp {
                                     });
                                 });
                             }
+                            EventDateMode::ChineseLunar => {
+                                ui.scope(|ui| {
+                                    ui.spacing_mut().interact_size.y = 38.0;
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(tr.label_month)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        egui::ComboBox::from_id_salt((
+                                            "event-chinese-month",
+                                            editor.session,
+                                        ))
+                                        .selected_text(
+                                            RichText::new(
+                                                tr.chinese_month_name(editor.chinese_month),
+                                            )
+                                            .color(theme::p().text),
+                                        )
+                                        .width(150.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for month in 1..=12u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.chinese_month,
+                                                        month,
+                                                        tr.chinese_month_name(month),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                        ui.add_space(4.0);
+                                        ui.label(
+                                            RichText::new(tr.label_day)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        if editor.chinese_day > 30 {
+                                            editor.chinese_day = 30;
+                                        }
+                                        egui::ComboBox::from_id_salt((
+                                            "event-chinese-day",
+                                            editor.session,
+                                        ))
+                                        .selected_text(
+                                            RichText::new(editor.chinese_day.to_string())
+                                                .color(theme::p().text),
+                                        )
+                                        .width(90.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for day in 1..=30u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.chinese_day,
+                                                        day,
+                                                        day.to_string(),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                    });
+                                });
+                            }
+                            EventDateMode::Qingming => {}
                         }
 
                         let preview_date = editor
@@ -7685,10 +7809,11 @@ impl RemindersApp {
                         }
                         if editor.date_mode != EventDateMode::Fixed {
                             ui.add_space(4.0);
-                            let description = if editor.date_mode == EventDateMode::Hijri {
-                                tr.event_hijri_note
-                            } else {
-                                tr.event_movable_desc
+                            let description = match editor.date_mode {
+                                EventDateMode::Hijri => tr.event_hijri_note,
+                                EventDateMode::ChineseLunar => tr.event_chinese_note,
+                                EventDateMode::Qingming => tr.event_qingming_note,
+                                _ => tr.event_movable_desc,
                             };
                             ui.add(
                                 Label::new(

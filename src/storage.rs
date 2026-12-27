@@ -410,6 +410,11 @@ pub fn sanitize_calendar_events(events: &mut [CalendarEvent], tr: &Tr) {
                 *month = (*month).clamp(1, 12);
                 *day = (*day).clamp(1, 30);
             }
+            CalendarRule::ChineseLunar { month, day } => {
+                *month = (*month).clamp(1, 12);
+                *day = (*day).clamp(1, 30);
+            }
+            CalendarRule::Qingming => {}
         }
         // Migra dados antigos (só `last_fired_year`) e mantém os dois campos
         // coerentes para compatibilidade com versões anteriores.
@@ -1028,6 +1033,101 @@ mod tests {
             chrono::NaiveDate::from_ymd_opt(2027, 2, 8)
         );
         assert_eq!(imported.calendar_events[0].last_fired_year, Some(2027));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn calendar_event_sanitization_clamps_chinese_rules() {
+        let mut events = vec![
+            CalendarEvent {
+                id: uuid::Uuid::new_v4(),
+                title: "Ano Novo Chinês".into(),
+                description: String::new(),
+                rule: CalendarRule::ChineseLunar { month: 99, day: 99 },
+                hour: 9,
+                minute: 0,
+                image: None,
+                sound: None,
+                sound_custom: None,
+                sound_custom_data: None,
+                last_fired_year: None,
+                last_fired_on: None,
+                source: Some("chinese".into()),
+                created_at: Utc::now(),
+            },
+            CalendarEvent {
+                id: uuid::Uuid::new_v4(),
+                title: "Qingming".into(),
+                description: String::new(),
+                rule: CalendarRule::Qingming,
+                hour: 9,
+                minute: 0,
+                image: None,
+                sound: None,
+                sound_custom: None,
+                sound_custom_data: None,
+                last_fired_year: None,
+                last_fired_on: None,
+                source: Some("chinese".into()),
+                created_at: Utc::now(),
+            },
+        ];
+        sanitize_calendar_events(&mut events, Language::En.tr());
+        assert_eq!(
+            events[0].rule,
+            CalendarRule::ChineseLunar { month: 12, day: 30 }
+        );
+        assert_eq!(events[1].rule, CalendarRule::Qingming);
+    }
+
+    #[test]
+    fn backup_roundtrip_preserves_chinese_rules_and_last_fired_on() {
+        let path = temp_path("chinese-backup.json");
+        let mut store = Store::default();
+        let mut event = CalendarEvent::with_chinese_lunar(
+            "Véspera do Ano Novo Chinês",
+            "",
+            12,
+            30,
+            9,
+            0,
+            None,
+            Some("chinese".into()),
+            Utc::now(),
+        );
+        event.last_fired_on = chrono::NaiveDate::from_ymd_opt(2027, 2, 5);
+        event.last_fired_year = Some(2027);
+        let mut qingming = CalendarEvent::with_qingming(
+            "Qingming",
+            "",
+            9,
+            0,
+            None,
+            Some("chinese".into()),
+            Utc::now(),
+        );
+        qingming.last_fired_on = chrono::NaiveDate::from_ymd_opt(2027, 4, 5);
+        qingming.last_fired_year = Some(2027);
+        store.calendar_events.push(event);
+        store.calendar_events.push(qingming);
+        export_backup(&store, &path, BackupScope::Calendar).unwrap();
+        let imported = import_backup(&path, Language::PtBr.tr()).unwrap();
+        assert_eq!(imported.calendar_events.len(), 2);
+        assert_eq!(
+            imported.calendar_events[0].rule,
+            CalendarRule::ChineseLunar { month: 12, day: 30 }
+        );
+        assert_eq!(
+            imported.calendar_events[0].last_fired_on,
+            chrono::NaiveDate::from_ymd_opt(2027, 2, 5)
+        );
+        assert_eq!(imported.calendar_events[0].last_fired_year, Some(2027));
+        assert_eq!(imported.calendar_events[1].rule, CalendarRule::Qingming);
+        assert_eq!(
+            imported.calendar_events[1].last_fired_on,
+            chrono::NaiveDate::from_ymd_opt(2027, 4, 5)
+        );
+        assert_eq!(imported.calendar_events[1].last_fired_year, Some(2027));
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 

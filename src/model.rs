@@ -7,6 +7,7 @@ use chrono::{DateTime, Datelike, Duration, Local, Months, NaiveDate, Timelike, U
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
+use crate::chinese;
 use crate::hijri;
 use crate::i18n::{Language, Tr};
 use crate::theme::ThemeMode;
@@ -304,6 +305,12 @@ pub enum CalendarRule {
     /// Como o ano Hijri é mais curto, a data gregoriana muda a cada ano e
     /// pode ocorrer duas vezes no mesmo ano gregoriano.
     Hijri { month: u32, day: u32 },
+    /// Data no calendário lunar chinês: mês regular 1-12, dia 1-30.
+    /// O dia 30 é ajustado ao último dia real do mês (29 ou 30), então
+    /// `{ month: 12, day: 30 }` representa a véspera do Ano Novo Chinês.
+    ChineseLunar { month: u32, day: u32 },
+    /// Termo solar Qingming (4 ou 5 de abril), usado no calendário chinês.
+    Qingming,
 }
 
 impl Default for CalendarRule {
@@ -337,8 +344,29 @@ impl CalendarRule {
         best
     }
 
+    /// Próxima ocorrência de uma data lunar chinesa a partir de `from`
+    /// (inclusive). O ano lunar começa em janeiro/fevereiro, então datas do
+    /// início do ano gregoriano pertencem ao ano lunar anterior.
+    fn chinese_next_occurrence(month: u32, day: u32, from: NaiveDate) -> Option<NaiveDate> {
+        if !(1..=12).contains(&month) || !(1..=30).contains(&day) {
+            return None;
+        }
+        let first_year = from.year() - 1;
+        let last_year = from.year() + 1;
+        let mut best: Option<NaiveDate> = None;
+        for ly in first_year..=last_year {
+            if let Some(date) = chinese::lunar_to_gregorian(ly, month, day) {
+                if date >= from && best.is_none_or(|current| date < current) {
+                    best = Some(date);
+                }
+            }
+        }
+        best
+    }
+
     /// Data da regra em um determinado ano gregoriano (se a regra for válida).
-    /// Para datas Hijri, retorna a primeira ocorrência no ano gregoriano.
+    /// Para datas Hijri e chinesas, retorna a primeira ocorrência no ano
+    /// gregoriano.
     pub fn date_in_year(self, year: i32) -> Option<NaiveDate> {
         match self {
             Self::Annual { month, day } => {
@@ -384,13 +412,24 @@ impl CalendarRule {
                 let first = Self::hijri_next_occurrence(month, day, start)?;
                 (first <= end).then_some(first)
             }
+            Self::ChineseLunar { month, day } => {
+                let start = NaiveDate::from_ymd_opt(year, 1, 1)?;
+                let end = NaiveDate::from_ymd_opt(year, 12, 31)?;
+                let first = Self::chinese_next_occurrence(month, day, start)?;
+                (first <= end).then_some(first)
+            }
+            Self::Qingming => chinese::qingming_date(year),
         }
     }
 
     /// Próxima ocorrência da regra a partir de `from` (inclusive).
     pub fn next_occurrence(self, from: NaiveDate) -> Option<NaiveDate> {
-        if let Self::Hijri { month, day } = self {
-            return Self::hijri_next_occurrence(month, day, from);
+        match self {
+            Self::Hijri { month, day } => return Self::hijri_next_occurrence(month, day, from),
+            Self::ChineseLunar { month, day } => {
+                return Self::chinese_next_occurrence(month, day, from);
+            }
+            _ => {}
         }
         for offset in 0..=8 {
             let year = from.year() + offset;
@@ -408,6 +447,9 @@ impl CalendarRule {
         match self {
             Self::Hijri { month, day } => {
                 Self::hijri_next_occurrence(month, day, date) == Some(date)
+            }
+            Self::ChineseLunar { month, day } => {
+                Self::chinese_next_occurrence(month, day, date) == Some(date)
             }
             _ => self.date_in_year(date.year()) == Some(date),
         }
@@ -480,10 +522,10 @@ pub struct CalendarEvent {
     #[serde(default)]
     pub last_fired_year: Option<i32>,
     /// Data exata em que o popup foi exibido por último. Permite que uma data
-    /// Hijri dispare duas vezes no mesmo ano gregoriano.
+    /// Hijri ou lunar chinesa dispare duas vezes no mesmo ano gregoriano.
     #[serde(default)]
     pub last_fired_on: Option<NaiveDate>,
-    /// Calendário de origem (ex.: `western`, `brazil`, `islamic`, `import`).
+    /// Calendário de origem (ex.: `western`, `brazil`, `islamic`, `chinese`, `import`).
     #[serde(default)]
     pub source: Option<String>,
     #[serde(default = "default_created_at")]
@@ -574,6 +616,67 @@ impl CalendarEvent {
                 month: month.clamp(1, 12),
                 day: day.clamp(1, 30),
             },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_chinese_lunar(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        month: u32,
+        day: u32,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::ChineseLunar {
+                month: month.clamp(1, 12),
+                day: day.clamp(1, 30),
+            },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_qingming(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::Qingming,
             hour: hour.min(23),
             minute: minute.min(59),
             image,
@@ -1703,6 +1806,129 @@ mod tests {
         assert_eq!(
             ramadan_30.date_in_year(2027),
             NaiveDate::from_ymd_opt(2027, 3, 8)
+        );
+    }
+
+    #[test]
+    fn calendar_rule_chinese_lunar_and_qingming_occurrences_and_serialization() {
+        let cny = CalendarRule::ChineseLunar { month: 1, day: 1 };
+        assert!(cny.is_movable());
+        let json = serde_json::to_string(&cny).unwrap();
+        assert!(json.contains("\"kind\":\"chinese_lunar\""));
+        assert_eq!(serde_json::from_str::<CalendarRule>(&json).unwrap(), cny);
+        assert_eq!(cny.date_in_year(2027), NaiveDate::from_ymd_opt(2027, 2, 6));
+        assert_eq!(cny.date_in_year(2028), NaiveDate::from_ymd_opt(2028, 1, 26));
+        assert_eq!(
+            cny.next_occurrence(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()),
+            NaiveDate::from_ymd_opt(2027, 2, 6)
+        );
+        assert_eq!(
+            cny.next_occurrence(NaiveDate::from_ymd_opt(2027, 2, 7).unwrap()),
+            NaiveDate::from_ymd_opt(2028, 1, 26)
+        );
+        assert!(cny.occurs_on(NaiveDate::from_ymd_opt(2027, 2, 6).unwrap()));
+        assert!(!cny.occurs_on(NaiveDate::from_ymd_opt(2027, 2, 7).unwrap()));
+
+        // O dia 30 do 12º mês lunar cai no último dia real (29 em 2026):
+        // véspera do Ano Novo Chinês de 2027 = 05/02/2027.
+        let eve = CalendarRule::ChineseLunar { month: 12, day: 30 };
+        assert_eq!(eve.date_in_year(2027), NaiveDate::from_ymd_opt(2027, 2, 5));
+        assert_eq!(
+            eve.next_occurrence(NaiveDate::from_ymd_opt(2027, 2, 6).unwrap()),
+            NaiveDate::from_ymd_opt(2028, 1, 25)
+        );
+        assert!(eve.occurs_on(NaiveDate::from_ymd_opt(2027, 2, 5).unwrap()));
+        assert!(!eve.occurs_on(NaiveDate::from_ymd_opt(2027, 2, 6).unwrap()));
+
+        assert_eq!(
+            CalendarRule::ChineseLunar { month: 5, day: 5 }.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 6, 9)
+        );
+        assert_eq!(
+            CalendarRule::ChineseLunar { month: 8, day: 15 }.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 9, 15)
+        );
+        assert_eq!(
+            CalendarRule::ChineseLunar { month: 9, day: 9 }.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 10, 8)
+        );
+
+        let qingming = CalendarRule::Qingming;
+        assert!(qingming.is_movable());
+        let json = serde_json::to_string(&qingming).unwrap();
+        assert!(json.contains("\"kind\":\"qingming\""));
+        assert_eq!(
+            serde_json::from_str::<CalendarRule>(&json).unwrap(),
+            qingming
+        );
+        assert_eq!(
+            qingming.date_in_year(2024),
+            NaiveDate::from_ymd_opt(2024, 4, 4)
+        );
+        assert_eq!(
+            qingming.date_in_year(2026),
+            NaiveDate::from_ymd_opt(2026, 4, 5)
+        );
+        assert_eq!(
+            qingming.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 4, 5)
+        );
+        assert_eq!(
+            qingming.date_in_year(2028),
+            NaiveDate::from_ymd_opt(2028, 4, 4)
+        );
+        assert_eq!(
+            qingming.next_occurrence(NaiveDate::from_ymd_opt(2027, 4, 6).unwrap()),
+            NaiveDate::from_ymd_opt(2028, 4, 4)
+        );
+        assert!(qingming.occurs_on(NaiveDate::from_ymd_opt(2027, 4, 5).unwrap()));
+        assert!(!qingming.occurs_on(NaiveDate::from_ymd_opt(2027, 4, 6).unwrap()));
+
+        // O evento lunar dispara uma vez por ocorrência e permite duas
+        // ocorrências lunares no mesmo ano gregoriano (a véspera pode cair em
+        // janeiro e em dezembro).
+        let mut event = CalendarEvent::with_chinese_lunar(
+            "Véspera",
+            "",
+            12,
+            30,
+            9,
+            0,
+            None,
+            Some("chinese".into()),
+            dt(2026, 12, 1, 0, 0),
+        );
+        use chrono::TimeZone;
+        let fire = Local.with_ymd_and_hms(2027, 2, 5, 9, 0, 0).unwrap();
+        assert!(event.take_due(fire));
+        assert!(!event.take_due(fire));
+        assert_eq!(
+            event.last_fired_on,
+            Some(NaiveDate::from_ymd_opt(2027, 2, 5).unwrap())
+        );
+        let next_fire = Local.with_ymd_and_hms(2028, 1, 25, 9, 0, 0).unwrap();
+        assert!(event.take_due(next_fire));
+        assert_eq!(
+            event.last_fired_on,
+            Some(NaiveDate::from_ymd_opt(2028, 1, 25).unwrap())
+        );
+
+        // O dia 30 em mês lunar de 29 dias é ajustado ao último dia real.
+        let short_month = CalendarRule::ChineseLunar { month: 12, day: 30 };
+        assert_eq!(
+            short_month.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 2, 5)
+        );
+
+        // Regras inválidas não geram ocorrência.
+        assert_eq!(
+            CalendarRule::ChineseLunar { month: 13, day: 1 }.date_in_year(2027),
+            None
+        );
+        assert_eq!(
+            CalendarRule::ChineseLunar { month: 1, day: 31 }
+                .next_occurrence(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap()),
+            None
         );
     }
 
