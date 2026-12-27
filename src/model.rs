@@ -882,6 +882,9 @@ pub struct NotificationSounds {
     pub calendar_custom: Option<String>,
     #[serde(default)]
     pub free_game_custom: Option<String>,
+    /// Volume das notificações locais (0 a 100; padrão 100).
+    #[serde(default = "default_notification_volume")]
+    pub volume: u32,
 }
 
 impl NotificationSounds {
@@ -923,6 +926,7 @@ impl NotificationSounds {
         self.reminder = self.reminder.normalized_for(NotificationKind::Reminder);
         self.calendar = self.calendar.normalized_for(NotificationKind::Calendar);
         self.free_game = self.free_game.normalized_for(NotificationKind::FreeGame);
+        self.volume = self.volume.min(100);
     }
 }
 
@@ -962,6 +966,10 @@ fn default_free_game_sound() -> NotificationSound {
     NotificationSound::FreeGame1
 }
 
+fn default_notification_volume() -> u32 {
+    100
+}
+
 impl Default for NotificationSounds {
     fn default() -> Self {
         Self {
@@ -971,6 +979,7 @@ impl Default for NotificationSounds {
             reminder_custom: None,
             calendar_custom: None,
             free_game_custom: None,
+            volume: default_notification_volume(),
         }
     }
 }
@@ -1005,6 +1014,12 @@ pub struct Settings {
     /// Se o calendário padrão já foi ativado automaticamente na primeira execução.
     #[serde(default)]
     pub calendar_seeded: bool,
+    /// Calendários prontos desativados pelo usuário (podem ser ativados de novo).
+    #[serde(default)]
+    pub disabled_calendar_packs: Vec<String>,
+    /// Calendários prontos removidos definitivamente (ficam ocultos da lista).
+    #[serde(default)]
+    pub removed_calendar_packs: Vec<String>,
     /// Alertas de jogos grátis.
     #[serde(default)]
     pub free_games: FreeGamesSettings,
@@ -1031,6 +1046,8 @@ impl Default for Settings {
             time_format: TimeFormat::Auto,
             remote: RemoteSettings::default(),
             calendar_seeded: false,
+            disabled_calendar_packs: Vec::new(),
+            removed_calendar_packs: Vec::new(),
             free_games: FreeGamesSettings::default(),
             notification_sounds: NotificationSounds::default(),
             notification_delivery: NotificationDelivery::Both,
@@ -1617,6 +1634,38 @@ mod tests {
         assert_eq!(custom.reminder, NotificationSound::Reminder3);
         assert_eq!(custom.calendar, NotificationSound::Calendar4);
         assert_eq!(custom.free_game, NotificationSound::FreeGame5);
+    }
+
+    #[test]
+    fn notification_volume_defaults_and_clamps() {
+        assert_eq!(NotificationSounds::default().volume, 100);
+
+        let legacy: NotificationSounds =
+            serde_json::from_str(r#"{"reminder":"reminder1"}"#).unwrap();
+        assert_eq!(legacy.volume, 100);
+
+        let custom: NotificationSounds = serde_json::from_str(r#"{"volume":35}"#).unwrap();
+        assert_eq!(custom.volume, 35);
+
+        let mut too_loud: NotificationSounds = serde_json::from_str(r#"{"volume":250}"#).unwrap();
+        assert_eq!(too_loud.volume, 250);
+        too_loud.normalize();
+        assert_eq!(too_loud.volume, 100);
+    }
+
+    #[test]
+    fn calendar_pack_states_default_to_empty() {
+        let old: Store =
+            serde_json::from_str(r#"{"version":1,"reminders":[],"settings":{}}"#).unwrap();
+        assert!(old.settings.disabled_calendar_packs.is_empty());
+        assert!(old.settings.removed_calendar_packs.is_empty());
+
+        let stored: Settings = serde_json::from_str(
+            r#"{"disabled_calendar_packs":["brazil"],"removed_calendar_packs":["western"]}"#,
+        )
+        .unwrap();
+        assert_eq!(stored.disabled_calendar_packs, vec!["brazil".to_string()]);
+        assert_eq!(stored.removed_calendar_packs, vec!["western".to_string()]);
     }
 
     #[test]

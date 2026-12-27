@@ -1176,17 +1176,52 @@ impl RemindersApp {
     }
 
     fn activate_builtin(&mut self, pack_id: &str) {
-        if calendar::pack_active(&self.store.calendar_events, pack_id) {
-            return;
-        }
+        self.store
+            .settings
+            .disabled_calendar_packs
+            .retain(|id| id != pack_id);
+        self.store
+            .settings
+            .removed_calendar_packs
+            .retain(|id| id != pack_id);
         let Some(pack) = self.builtin_packs.iter().find(|p| p.id == pack_id).cloned() else {
+            self.persist();
             return;
         };
+        if calendar::pack_active(&self.store.calendar_events, pack_id) {
+            self.persist();
+            return;
+        }
         let added = calendar::activate_pack(&mut self.store.calendar_events, &pack, Local::now());
         self.persist();
         let tr = self.tr();
         let message = tr.pack_activated_toast(pack.name, &tr.events_count(added));
         self.toast(ToastKind::Success, message);
+    }
+
+    fn deactivate_builtin(&mut self, pack_id: &str) {
+        let name = self
+            .builtin_packs
+            .iter()
+            .find(|p| p.id == pack_id)
+            .map(|p| p.name)
+            .unwrap_or(pack_id)
+            .to_string();
+        let removed = calendar::remove_pack(&mut self.store.calendar_events, pack_id);
+        let existing: Vec<Uuid> = self.store.calendar_events.iter().map(|e| e.id).collect();
+        self.event_popups.retain(|id| existing.contains(id));
+        let disabled = &mut self.store.settings.disabled_calendar_packs;
+        if !disabled.iter().any(|id| id == pack_id) {
+            disabled.push(pack_id.to_string());
+        }
+        self.store
+            .settings
+            .removed_calendar_packs
+            .retain(|id| id != pack_id);
+        self.persist();
+        let tr = self.tr();
+        let message = tr.pack_deactivated_toast(&name, &tr.events_count(removed));
+        self.toast(ToastKind::Info, message);
     }
 
     fn remove_builtin(&mut self, pack_id: &str) {
@@ -1200,6 +1235,14 @@ impl RemindersApp {
         let removed = calendar::remove_pack(&mut self.store.calendar_events, pack_id);
         let existing: Vec<Uuid> = self.store.calendar_events.iter().map(|e| e.id).collect();
         self.event_popups.retain(|id| existing.contains(id));
+        self.store
+            .settings
+            .disabled_calendar_packs
+            .retain(|id| id != pack_id);
+        let removed_packs = &mut self.store.settings.removed_calendar_packs;
+        if !removed_packs.iter().any(|id| id == pack_id) {
+            removed_packs.push(pack_id.to_string());
+        }
         self.persist();
         let tr = self.tr();
         let message = tr.pack_removed_toast(&name, &tr.events_count(removed));
@@ -1524,7 +1567,8 @@ impl RemindersApp {
             editor.sound_custom = Some(path_text.clone());
             editor.error = None;
         }
-        crate::notify::play_sound(NotificationSound::Silent, Some(&path_text));
+        let volume = self.store.settings.notification_sounds.volume;
+        crate::notify::play_sound(NotificationSound::Silent, Some(&path_text), volume);
         let message = self.tr().sound_custom_saved;
         self.toast(ToastKind::Success, message);
     }
@@ -1553,7 +1597,8 @@ impl RemindersApp {
             *custom = Some(path_text.clone());
             *value
         };
-        crate::notify::play_sound(sound, Some(&path_text));
+        let volume = self.store.settings.notification_sounds.volume;
+        crate::notify::play_sound(sound, Some(&path_text), volume);
         self.persist();
         let message = self.tr().sound_custom_saved;
         self.toast(ToastKind::Success, message);
@@ -1699,7 +1744,7 @@ impl RemindersApp {
         }
         self.persist();
         if let Some((sound, custom)) = resolved_sound {
-            crate::notify::play_sound(sound, custom.as_deref());
+            crate::notify::play_sound(sound, custom.as_deref(), sounds.volume);
         }
         self.reveal_on_notify_if_enabled(ctx);
     }
@@ -2042,7 +2087,7 @@ impl RemindersApp {
         }
         if should_show {
             self.persist();
-            crate::notify::play_sound(sound, custom.as_deref());
+            crate::notify::play_sound(sound, custom.as_deref(), sounds.volume);
             self.reveal_on_notify_if_enabled(ctx);
         }
     }
@@ -2379,7 +2424,7 @@ impl RemindersApp {
         }
         self.persist();
         if fired_any {
-            crate::notify::play_sound(sound, custom.as_deref());
+            crate::notify::play_sound(sound, custom.as_deref(), sounds.volume);
             self.reveal_on_notify_if_enabled(ctx);
         }
     }
@@ -2987,6 +3032,11 @@ impl eframe::App for RemindersApp {
 impl RemindersApp {
     fn mobile_topbar(&mut self, ui: &mut Ui) {
         let tr = self.tr();
+        let telegram_icon = self.channel_icons.telegram.clone();
+        let discord_icon = self.channel_icons.discord.clone();
+        let telegram_ready = self.store.settings.remote.telegram.is_ready();
+        let discord_ready = self.store.settings.remote.discord.is_ready();
+        let mut open_remote_settings = false;
         ui.horizontal_centered(|ui| {
             if mobile_menu_button(ui) {
                 self.mobile_menu_open = !self.mobile_menu_open;
@@ -3008,13 +3058,26 @@ impl RemindersApp {
                     .color(theme::p().text),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(
-                    RichText::new(tr.app_tagline)
-                        .font(theme::regular(11.0))
-                        .color(theme::p().muted),
-                );
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let discord_tip = tr.remote_status_tooltip(tr.discord_title, discord_ready);
+                if remote_status_button(ui, discord_icon.as_ref(), discord_ready, &discord_tip)
+                    .clicked()
+                {
+                    open_remote_settings = true;
+                }
+                let telegram_tip = tr.remote_status_tooltip(tr.telegram_title, telegram_ready);
+                if remote_status_button(ui, telegram_icon.as_ref(), telegram_ready, &telegram_tip)
+                    .clicked()
+                {
+                    open_remote_settings = true;
+                }
             });
         });
+        if open_remote_settings {
+            self.settings_open = true;
+            self.settings_tab = SettingsTab::Reminders;
+            self.mobile_menu_open = false;
+        }
     }
 
     fn mobile_drawer_ui(&mut self, ctx: &Context) {
@@ -3082,6 +3145,10 @@ impl RemindersApp {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let tr = self.tr();
+        let telegram_icon = self.channel_icons.telegram.clone();
+        let discord_icon = self.channel_icons.discord.clone();
+        let telegram_ready = self.store.settings.remote.telegram.is_ready();
+        let discord_ready = self.store.settings.remote.discord.is_ready();
         let mut menu_import: Option<storage::BackupScope> = None;
         let mut menu_export: Option<storage::BackupScope> = None;
 
@@ -3100,6 +3167,45 @@ impl RemindersApp {
             )
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.label(
+                        RichText::new(tr.remote_indicators_label)
+                            .font(theme::medium(11.5))
+                            .color(theme::p().muted),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let discord_tip = tr.remote_status_tooltip(tr.discord_title, discord_ready);
+                        if remote_status_button(
+                            ui,
+                            discord_icon.as_ref(),
+                            discord_ready,
+                            &discord_tip,
+                        )
+                        .clicked()
+                        {
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::Reminders;
+                            self.mobile_menu_open = false;
+                        }
+                        let telegram_tip =
+                            tr.remote_status_tooltip(tr.telegram_title, telegram_ready);
+                        if remote_status_button(
+                            ui,
+                            telegram_icon.as_ref(),
+                            telegram_ready,
+                            &telegram_tip,
+                        )
+                        .clicked()
+                        {
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::Reminders;
+                            self.mobile_menu_open = false;
+                        }
+                    });
+                });
+                ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     let dots_size = 36.0;
@@ -3304,6 +3410,12 @@ impl RemindersApp {
                             .iter()
                             .filter(|pack| {
                                 calendar::pack_active(&self.store.calendar_events, pack.id)
+                                    && !self
+                                        .store
+                                        .settings
+                                        .removed_calendar_packs
+                                        .iter()
+                                        .any(|id| id == pack.id)
                             })
                             .count();
                         if widgets::nav_sub_item(
@@ -4387,6 +4499,7 @@ impl RemindersApp {
 
         let packs = self.builtin_packs.clone();
         let mut activate_pack: Option<String> = None;
+        let mut deactivate_pack: Option<String> = None;
         let mut remove_pack: Option<String> = None;
         let mut toggle_pack: Option<String> = None;
         let mut start_url = false;
@@ -4467,7 +4580,22 @@ impl RemindersApp {
                 ui.add_space(4.0);
 
                 for pack in &packs {
+                    if self
+                        .store
+                        .settings
+                        .removed_calendar_packs
+                        .iter()
+                        .any(|id| id == pack.id)
+                    {
+                        continue;
+                    }
                     let active = calendar::pack_active(&self.store.calendar_events, pack.id);
+                    let disabled = self
+                        .store
+                        .settings
+                        .disabled_calendar_packs
+                        .iter()
+                        .any(|id| id == pack.id);
                     let expanded = self.expanded_packs.contains(pack.id);
                     egui::Frame::new()
                         .fill(theme::p().surface)
@@ -4476,71 +4604,106 @@ impl RemindersApp {
                         .stroke(Stroke::new(1.0, theme::p().border))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.label(
-                                        RichText::new(pack.name)
-                                            .font(theme::semibold(15.0))
-                                            .color(theme::p().text),
-                                    );
-                                    ui.add(
-                                        Label::new(
-                                            RichText::new(pack.description)
-                                                .font(theme::regular(12.5))
-                                                .color(theme::p().muted),
-                                        )
-                                        .wrap(),
-                                    );
-                                    ui.add_space(4.0);
-                                    let count_label = format!(
-                                        "{}  {}",
-                                        tr.events_count(pack.events.len()),
-                                        if expanded { "▴" } else { "▾" }
-                                    );
-                                    if widgets::chip_link(
+                            ui.label(
+                                RichText::new(pack.name)
+                                    .font(theme::semibold(15.0))
+                                    .color(theme::p().text),
+                            );
+                            ui.add_space(2.0);
+                            ui.add(
+                                Label::new(
+                                    RichText::new(pack.description)
+                                        .font(theme::regular(12.5))
+                                        .color(theme::p().muted),
+                                )
+                                .wrap(),
+                            );
+                            ui.add_space(8.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                if widgets::chip_link_expand(
+                                    ui,
+                                    &tr.events_count(pack.events.len()),
+                                    expanded,
+                                    theme::p().muted,
+                                    theme::p().surface_2,
+                                    theme::p().surface_3,
+                                )
+                                .clicked()
+                                {
+                                    toggle_pack = Some(pack.id.to_string());
+                                }
+                                if active {
+                                    widgets::chip(
                                         ui,
-                                        &count_label,
-                                        theme::p().muted,
+                                        &format!("✓  {}", tr.builtin_active),
+                                        theme::p().success_bright,
                                         theme::p().surface_2,
-                                        theme::p().surface_3,
+                                        Some(theme::alpha(theme::p().success, 120)),
+                                    );
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_deactivate,
+                                        ButtonKind::Secondary,
+                                        32.0,
+                                        12.0,
                                     )
                                     .clicked()
                                     {
-                                        toggle_pack = Some(pack.id.to_string());
+                                        deactivate_pack = Some(pack.id.to_string());
                                     }
-                                });
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if active {
-                                        if widgets::button_sized(
-                                            ui,
-                                            tr.builtin_remove,
-                                            ButtonKind::DangerGhost,
-                                            34.0,
-                                            12.5,
-                                        )
-                                        .clicked()
-                                        {
-                                            remove_pack = Some(pack.id.to_string());
-                                        }
-                                        widgets::chip(
-                                            ui,
-                                            &format!("✓  {}", tr.builtin_active),
-                                            theme::p().success_bright,
-                                            theme::p().surface_2,
-                                            Some(theme::alpha(theme::p().success, 120)),
-                                        );
-                                    } else if widgets::button_sized(
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
+                                    }
+                                } else if disabled {
+                                    widgets::chip(
+                                        ui,
+                                        tr.builtin_disabled,
+                                        theme::p().muted,
+                                        theme::p().surface_2,
+                                        Some(theme::p().border),
+                                    );
+                                    if widgets::button_sized(
                                         ui,
                                         tr.builtin_activate,
                                         ButtonKind::Primary,
-                                        34.0,
-                                        12.5,
+                                        32.0,
+                                        12.0,
                                     )
                                     .clicked()
                                     {
                                         activate_pack = Some(pack.id.to_string());
                                     }
-                                });
+                                    if widgets::button_sized(
+                                        ui,
+                                        tr.builtin_remove,
+                                        ButtonKind::DangerGhost,
+                                        32.0,
+                                        12.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        remove_pack = Some(pack.id.to_string());
+                                    }
+                                } else if widgets::button_sized(
+                                    ui,
+                                    tr.builtin_activate,
+                                    ButtonKind::Primary,
+                                    32.0,
+                                    12.0,
+                                )
+                                .clicked()
+                                {
+                                    activate_pack = Some(pack.id.to_string());
+                                }
                             });
                             if expanded {
                                 ui.add_space(10.0);
@@ -4598,6 +4761,9 @@ impl RemindersApp {
 
         if let Some(pack_id) = activate_pack {
             self.activate_builtin(&pack_id);
+        }
+        if let Some(pack_id) = deactivate_pack {
+            self.deactivate_builtin(&pack_id);
         }
         if let Some(pack_id) = remove_pack {
             self.confirm_remove_pack = Some(pack_id);
@@ -7114,6 +7280,7 @@ impl RemindersApp {
         };
         let tr = self.tr();
         let date_format = self.store.settings.date_format;
+        let preview_volume = self.store.settings.notification_sounds.volume;
         let today = Local::now().date_naive();
         let is_new = matches!(editor.target, EditorTarget::New);
         let mut time_format = tr.resolve_time_format(self.store.settings.time_format);
@@ -7549,7 +7716,7 @@ impl RemindersApp {
                                 {
                                     editor.sound = Some(sound);
                                     editor.sound_custom = None;
-                                    crate::notify::play_sound(sound, None);
+                                    crate::notify::play_sound(sound, None, preview_volume);
                                 }
                             }
                         });
@@ -7701,10 +7868,12 @@ impl RemindersApp {
             editor.sound_custom = None;
             let sounds = self.store.settings.notification_sounds.clone();
             match editor.sound {
-                Some(sound) => crate::notify::play_sound(sound, None),
-                None => {
-                    crate::notify::play_sound(sounds.calendar, sounds.calendar_custom.as_deref())
-                }
+                Some(sound) => crate::notify::play_sound(sound, None, sounds.volume),
+                None => crate::notify::play_sound(
+                    sounds.calendar,
+                    sounds.calendar_custom.as_deref(),
+                    sounds.volume,
+                ),
             }
         }
         if submit {
@@ -9191,6 +9360,50 @@ impl RemindersApp {
                                 .stroke(Stroke::new(1.0, theme::p().border))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
+                                    modal_label(ui, tr.notification_volume_title);
+                                    ui.add_space(4.0);
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 10.0;
+                                        let value_width = 46.0;
+                                        let slider_width =
+                                            (ui.available_width() - value_width - 10.0).max(100.0);
+                                        ui.allocate_ui_with_layout(
+                                            vec2(slider_width, 26.0),
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                ui.set_width(slider_width);
+                                                widgets::slider_percent(
+                                                    ui,
+                                                    &mut notification_sounds.volume,
+                                                );
+                                            },
+                                        );
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{}%",
+                                                        notification_sounds.volume
+                                                    ))
+                                                    .font(theme::semibold(12.5))
+                                                    .color(theme::p().text_soft),
+                                                );
+                                            },
+                                        );
+                                    });
+                                    ui.add_space(4.0);
+                                    ui.add(
+                                        Label::new(
+                                            RichText::new(tr.notification_volume_desc)
+                                                .font(theme::regular(11.5))
+                                                .color(theme::p().muted),
+                                        )
+                                        .wrap(),
+                                    );
+                                    ui.add_space(10.0);
+                                    ui.separator();
+                                    ui.add_space(10.0);
                                     let rows: Vec<_> = NotificationKind::ALL
                                         .into_iter()
                                         .map(|kind| {
@@ -9243,7 +9456,8 @@ impl RemindersApp {
                                                         notification_sounds.slot_mut(kind);
                                                     *value = sound;
                                                     *custom = None;
-                                                    crate::notify::play_sound(sound, None);
+                                                    let volume = notification_sounds.volume;
+                                                    crate::notify::play_sound(sound, None, volume);
                                                 }
                                             }
                                         });
@@ -9285,7 +9499,8 @@ impl RemindersApp {
                                                         notification_sounds.slot_mut(kind);
                                                     *custom = None;
                                                     let sound = *value;
-                                                    crate::notify::play_sound(sound, None);
+                                                    let volume = notification_sounds.volume;
+                                                    crate::notify::play_sound(sound, None, volume);
                                                 }
                                             } else {
                                                 ui.label(
@@ -10514,6 +10729,83 @@ fn unsupported_card(ui: &mut Ui, title: &str, body: &str, icon: Option<&TextureH
                 });
             });
         });
+}
+
+/// Botão compacto com o ícone de um canal remoto e um ponto de status:
+/// verde quando as notificações remotas do canal estão ativas, neutro quando
+/// inativas. Clicar abre as configurações de notificações remotas.
+fn remote_status_button(
+    ui: &mut Ui,
+    icon: Option<&TextureHandle>,
+    active: bool,
+    tooltip: &str,
+) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
+    let hover_t =
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+    let painter = ui.painter().clone();
+    let palette = theme::p();
+    let radius = theme::rounded(9);
+    painter.rect_filled(
+        rect,
+        radius,
+        theme::blend(palette.surface_2, palette.surface_3, hover_t),
+    );
+    let border = if active {
+        theme::alpha(palette.success, 130)
+    } else {
+        palette.border
+    };
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(1.0, border),
+        egui::StrokeKind::Inside,
+    );
+    let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(21.0));
+    if let Some(texture) = icon {
+        let tint = if active {
+            Color32::WHITE
+        } else {
+            Color32::from_rgb(130, 130, 138)
+        };
+        painter.image(
+            texture.id(),
+            icon_rect,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            tint,
+        );
+    } else {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            "•",
+            theme::bold(18.0),
+            if active {
+                palette.success
+            } else {
+                palette.muted
+            },
+        );
+    }
+    let dot = pos2(rect.right() - 7.0, rect.bottom() - 7.0);
+    painter.circle_filled(dot, 5.0, palette.surface_2);
+    painter.circle_filled(
+        dot,
+        3.4,
+        if active {
+            palette.success
+        } else {
+            palette.faint
+        },
+    );
+    let owned = tooltip.to_string();
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, owned.clone()));
+    response
 }
 
 /// Desenha um ícone quadrado (com cantos arredondados) a partir de uma textura.

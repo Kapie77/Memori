@@ -250,7 +250,8 @@ pub fn cancel_notification(id: &str) {
     });
 }
 
-pub fn play_sound(path: &Path) {
+pub fn play_sound(path: &Path, volume: u32) {
+    let volume = volume.min(100) as f32 / 100.0;
     with_env(|env| {
         let Some(path) = jstr(env, &path.to_string_lossy()) else {
             return Ok(());
@@ -258,8 +259,8 @@ pub fn play_sound(path: &Path) {
         let _ = env.call_static_method(
             class_desc(),
             jni_str!("playSound"),
-            jni_sig!("(Ljava/lang/String;)V"),
-            &[JValue::Object(&path)],
+            jni_sig!("(Ljava/lang/String;F)V"),
+            &[JValue::Object(&path), JValue::Float(volume)],
         );
         Ok(())
     });

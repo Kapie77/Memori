@@ -1402,27 +1402,70 @@ impl Tr {
         }
     }
 
+    pub fn pack_deactivated_toast(&self, name: &str, count_text: &str) -> String {
+        match self.lang {
+            Language::En => format!(
+                "“{name}” deactivated: {count_text} removed from your calendar. You can activate it again later."
+            ),
+            Language::PtBr => format!(
+                "“{name}” desativado: {count_text} removidos do seu calendário. Você pode ativá-lo de novo depois."
+            ),
+            Language::Es => format!(
+                "“{name}” desactivado: {count_text} eliminados de tu calendario. Puedes activarlo de nuevo más tarde."
+            ),
+        }
+    }
+
     pub fn pack_removed_toast(&self, name: &str, count_text: &str) -> String {
         match self.lang {
-            Language::En => format!("“{name}” removed: {count_text} deleted from your calendar."),
-            Language::PtBr => {
-                format!("“{name}” removido: {count_text} excluídos do seu calendário.")
+            Language::En => {
+                format!("“{name}” permanently removed: {count_text} deleted from your calendar.")
             }
-            Language::Es => format!("“{name}” quitado: {count_text} eliminados de tu calendario."),
+            Language::PtBr => {
+                format!(
+                    "“{name}” removido definitivamente: {count_text} excluídos do seu calendário."
+                )
+            }
+            Language::Es => format!(
+                "“{name}” eliminado definitivamente: {count_text} eliminados de tu calendario."
+            ),
         }
     }
 
     pub fn remove_pack_body(&self, name: &str, count_text: &str) -> String {
         match self.lang {
             Language::En => format!(
-                "This removes {count_text} from “{name}” from your calendar. You can activate it again later."
+                "This permanently removes {count_text} from “{name}” and hides this calendar from the ready-made list. You will not be able to activate it again here."
             ),
             Language::PtBr => format!(
-                "Isso remove {count_text} de “{name}” do seu calendário. Você pode ativá-lo de novo depois."
+                "Isso remove definitivamente {count_text} de “{name}” e oculta este calendário da lista de calendários prontos. Você não poderá ativá-lo de novo aqui."
             ),
             Language::Es => format!(
-                "Esto elimina {count_text} de “{name}” de tu calendario. Puedes activarlo de nuevo más tarde."
+                "Esto elimina definitivamente {count_text} de “{name}” y oculta este calendario de la lista de calendarios listos. No podrás activarlo de nuevo aquí."
             ),
+        }
+    }
+
+    pub fn remote_status_tooltip(&self, channel: &str, active: bool) -> String {
+        match (self.lang, active) {
+            (Language::En, true) => {
+                format!("{channel}: remote notifications active. Click to configure.")
+            }
+            (Language::En, false) => {
+                format!("{channel}: remote notifications inactive. Click to configure.")
+            }
+            (Language::PtBr, true) => {
+                format!("{channel}: notificações remotas ativas. Clique para configurar.")
+            }
+            (Language::PtBr, false) => {
+                format!("{channel}: notificações remotas inativas. Clique para configurar.")
+            }
+            (Language::Es, true) => {
+                format!("{channel}: notificaciones remotas activas. Haz clic para configurar.")
+            }
+            (Language::Es, false) => {
+                format!("{channel}: notificaciones remotas inactivas. Haz clic para configurar.")
+            }
         }
     }
 
@@ -1907,6 +1950,9 @@ define_tr! {
     sound_custom_too_large: "The selected audio file is too large (maximum 16 MB).", "O arquivo de áudio escolhido é grande demais (máximo de 16 MB).", "El archivo de audio elegido es demasiado grande (máximo 16 MB).";
     sound_custom_unreadable: "Could not save the selected audio file.", "Não foi possível salvar o arquivo de áudio escolhido.", "No se pudo guardar el archivo de audio elegido.";
     sound_custom_saved: "Custom sound saved.", "Som próprio salvo.", "Sonido propio guardado.";
+    notification_volume_title: "Notification volume", "Volume das notificações", "Volumen de las notificaciones";
+    notification_volume_desc: "Applies to all local notification sounds, including reminders, calendar events, free games and event previews. 0% silences them.", "Vale para todos os sons locais de notificação, incluindo lembretes, eventos do calendário, jogos grátis e prévias de eventos. 0% deixa tudo em silêncio.", "Se aplica a todos los sonidos locales de notificación, incluidos recordatorios, eventos del calendario, juegos gratis y vistas previas. 0% los silencia.";
+    remote_indicators_label: "Remote alerts", "Avisos remotos", "Avisos remotos";
     section_notifications: "REMOTE NOTIFICATIONS", "NOTIFICAÇÕES REMOTAS", "NOTIFICACIONES REMOTAS";
     notifications_intro: "Get alerts on your phone or another device when a reminder is due or a new free game appears (if Free Games alerts are enabled). Messages are sent only when something fires.", "Receba avisos no celular ou em outro dispositivo quando um lembrete vencer ou um novo jogo grátis aparecer (se os alertas de Jogos Grátis estiverem ativados). As mensagens são enviadas só quando algo dispara.", "Recibe avisos en tu teléfono u otro dispositivo cuando venza un recordatorio o aparezca un nuevo juego gratis (si los alertas de Juegos Gratis están activados). Los mensajes se envían solo cuando algo se dispara.";
     telegram_title: "Telegram", "Telegram", "Telegram";
@@ -2088,6 +2134,8 @@ define_tr! {
     section_my_events: "MY EVENTS", "MEUS EVENTOS", "MIS EVENTOS";
     builtin_active: "Active", "Ativo", "Activo";
     builtin_activate: "Activate", "Ativar", "Activar";
+    builtin_deactivate: "Deactivate", "Desativar", "Desactivar";
+    builtin_disabled: "Deactivated", "Desativado", "Desactivado";
     builtin_remove: "Remove", "Remover", "Quitar";
     builtin_western_name: "Western Calendar", "Calendário Ocidental", "Calendario Occidental";
     builtin_western_desc: "New Year, Valentine's Day, Easter, Halloween and Christmas, with illustrations.", "Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal, com ilustrações.", "Año Nuevo, Día de San Valentín, Pascua, Halloween y Navidad, con ilustraciones.";
@@ -2118,7 +2166,7 @@ define_tr! {
     calendar_file_filter: "Calendar files (JSON, ICS)", "Arquivos de calendário (JSON, ICS)", "Archivos de calendario (JSON, ICS)";
     image_dialog_title: "Choose an image", "Escolher uma imagem", "Elegir una imagen";
     image_filter_name: "Images (PNG, JPEG)", "Imagens (PNG, JPEG)", "Imágenes (PNG, JPEG)";
-    remove_pack_title: "Remove calendar?", "Remover calendário?", "¿Quitar calendario?";
+    remove_pack_title: "Remove calendar permanently?", "Remover calendário definitivamente?", "¿Quitar calendario definitivamente?";
     untitled_event: "Untitled event", "Evento sem título", "Evento sin título";
     import_too_many_events: "The file contains too many calendar events.", "O arquivo contém eventos de calendário demais.", "El archivo contiene demasiados eventos de calendario.";
     pack_newyear_title: "New Year", "Ano Novo", "Año Nuevo";

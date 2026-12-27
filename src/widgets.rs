@@ -653,6 +653,58 @@ pub fn chip_link(ui: &mut Ui, text: &str, fg: Color32, bg: Color32, hover_bg: Co
     chip_core(ui, text, fg, bg, Some(theme::alpha(fg, 70)), true, hover_bg)
 }
 
+/// Chip clicável de contagem com seta desenhada (para cima quando expandido e
+/// para baixo quando recolhido), sem depender de glifos de fonte.
+pub fn chip_link_expand(
+    ui: &mut Ui,
+    text: &str,
+    expanded: bool,
+    fg: Color32,
+    bg: Color32,
+    hover_bg: Color32,
+) -> Response {
+    let font = theme::medium(12.0);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, fg);
+    let text_size = galley.size();
+    let gap = 7.0;
+    let chevron_w = 8.0;
+    let size = vec2(text_size.x + gap + chevron_w + 18.0, text_size.y + 12.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let t = ui
+        .ctx()
+        .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+    let painter = ui.painter().clone();
+    let radius = CornerRadius::same(((size.y * 0.32) as u8).min(10));
+    painter.rect_filled(rect, radius, theme::blend(bg, hover_bg, t));
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(1.0, theme::alpha(fg, 70)),
+        StrokeKind::Inside,
+    );
+    let content_w = text_size.x + gap + chevron_w;
+    let start_x = rect.center().x - content_w / 2.0;
+    painter.galley(
+        pos2(start_x, rect.center().y - text_size.y / 2.0),
+        galley,
+        fg,
+    );
+    let cx = start_x + text_size.x + gap + chevron_w / 2.0;
+    let cy = rect.center().y;
+    let chevron = Stroke::new(1.8, fg);
+    if expanded {
+        painter.line_segment([pos2(cx - 3.5, cy + 1.8), pos2(cx, cy - 1.8)], chevron);
+        painter.line_segment([pos2(cx, cy - 1.8), pos2(cx + 3.5, cy + 1.8)], chevron);
+    } else {
+        painter.line_segment([pos2(cx - 3.5, cy - 1.8), pos2(cx, cy + 1.8)], chevron);
+        painter.line_segment([pos2(cx, cy + 1.8), pos2(cx + 3.5, cy - 1.8)], chevron);
+    }
+    let owned = text.to_string();
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, owned.clone()));
+    response
+}
+
 /// Chip clicável com estado selecionado (abas, filtros e lojas).
 /// O selecionado usa preto (tema escuro) ou cinza (tema claro), sem azul.
 pub fn selectable_chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
@@ -752,6 +804,88 @@ fn chip_core_with_font(
     } else {
         response
     }
+}
+
+/// Controle deslizante de porcentagem (0 a 100), com arraste, toque e teclado.
+pub fn slider_percent(ui: &mut Ui, value: &mut u32) -> Response {
+    let height = 26.0;
+    let width = ui.available_width().max(80.0);
+    let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
+    let pad = 9.0;
+    let track_left = rect.left() + pad;
+    let track_w = (rect.width() - pad * 2.0).max(1.0);
+
+    if response.is_pointer_button_down_on() {
+        if let Some(pos) = ui.ctx().pointer_interact_pos() {
+            let fraction = ((pos.x - track_left) / track_w).clamp(0.0, 1.0);
+            let next = (fraction * 100.0).round() as u32;
+            if next != *value {
+                *value = next;
+                response.mark_changed();
+            }
+        }
+    }
+    if response.has_focus() {
+        let step = if ui.input(|i| i.modifiers.shift) {
+            10
+        } else {
+            1
+        };
+        let decrease = ui
+            .input(|i| i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::ArrowDown));
+        let increase =
+            ui.input(|i| i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::ArrowUp));
+        if decrease {
+            let next = value.saturating_sub(step);
+            if next != *value {
+                *value = next;
+                response.mark_changed();
+            }
+        }
+        if increase {
+            let next = (*value + step).min(100);
+            if next != *value {
+                *value = next;
+                response.mark_changed();
+            }
+        }
+    }
+
+    *value = (*value).min(100);
+    let fraction = *value as f32 / 100.0;
+    let painter = ui.painter().clone();
+    let palette = theme::p();
+    let track_h = 6.0;
+    let track_rect = Rect::from_min_size(
+        pos2(track_left, rect.center().y - track_h / 2.0),
+        vec2(track_w, track_h),
+    );
+    let track_radius = CornerRadius::same(((track_h * 0.5) as u8).max(2));
+    painter.rect_filled(track_rect, track_radius, palette.progress_track);
+    if fraction > 0.0 {
+        let fill_w = (track_rect.width() * fraction)
+            .max(track_h * 0.5)
+            .min(track_rect.width());
+        let fill_rect = Rect::from_min_size(track_rect.min, vec2(fill_w, track_h));
+        painter.rect_filled(fill_rect, track_radius, palette.accent);
+    }
+    let thumb_x = track_rect.left() + track_rect.width() * fraction;
+    let hover_t = ui.ctx().animate_bool_with_time(
+        response.id.with("hover"),
+        response.hovered() || response.dragged(),
+        0.12,
+    );
+    painter.circle_filled(pos2(thumb_x, rect.center().y), 8.2, palette.surface);
+    painter.circle_filled(
+        pos2(thumb_x, rect.center().y),
+        6.0 + hover_t * 0.8,
+        palette.accent_hover,
+    );
+
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
+    let accessible_value = (*value) as f64;
+    response.widget_info(|| WidgetInfo::slider(true, accessible_value, "%"));
+    response
 }
 
 pub fn progress_bar(ui: &mut Ui, fraction: f32, color: Color32, height: f32) {

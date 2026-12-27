@@ -160,7 +160,7 @@ pub fn on_alarm() {
         let _ = crate::storage::save(&data_path, &store);
     }
     if let Some((sound, custom)) = resolved_sound {
-        crate::notify::play_sound(sound, custom.as_deref());
+        crate::notify::play_sound(sound, custom.as_deref(), sounds.volume);
     }
     for job in remote_jobs {
         spawn_remote(job);

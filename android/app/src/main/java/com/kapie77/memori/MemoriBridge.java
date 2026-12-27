@@ -245,10 +245,11 @@ public final class MemoriBridge {
     // Som e links
     // ---------------------------------------------------------------------
 
-    public static void playSound(final String path) {
+    public static void playSound(final String path, final float volume) {
         if (path == null || path.isEmpty()) {
             return;
         }
+        final float clampedVolume = Math.max(0f, Math.min(1f, volume));
         runOnMain(() -> {
             synchronized (playerLock) {
                 try {
@@ -262,6 +263,9 @@ public final class MemoriBridge {
                     }
                 } catch (Exception ignored) {
                 }
+                if (clampedVolume <= 0f) {
+                    return;
+                }
                 try {
                     final MediaPlayer mp = new MediaPlayer();
                     mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -270,6 +274,7 @@ public final class MemoriBridge {
                             .build());
                     mp.setDataSource(path);
                     mp.prepare();
+                    mp.setVolume(clampedVolume, clampedVolume);
                     mp.setOnCompletionListener(mediaPlayer -> {
                         synchronized (playerLock) {
                             if (player == mediaPlayer) {

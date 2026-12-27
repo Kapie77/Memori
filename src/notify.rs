@@ -106,11 +106,16 @@ fn embedded_sound_file(sound: NotificationSound) -> Option<std::path::PathBuf> {
 /// Se `custom` apontar para um arquivo de áudio existente, ele substitui o som
 /// embutido e é reproduzido pelo player/MCI do sistema. Caso contrário, usa o
 /// MP3 embutido, extraído para um arquivo temporário e tocado pelo player/MCI.
-pub fn play_sound(sound: NotificationSound, custom: Option<&str>) {
+/// `volume` vai de 0 a 100; 0 não reproduz nada.
+pub fn play_sound(sound: NotificationSound, custom: Option<&str>, volume: u32) {
+    let volume = volume.min(100);
+    if volume == 0 {
+        return;
+    }
     if let Some(path) = custom.map(str::trim).filter(|path| !path.is_empty()) {
         let path = Path::new(path);
         if path.is_file() {
-            play_custom_file(path);
+            play_custom_file(path, volume);
             return;
         }
     }
@@ -118,43 +123,67 @@ pub fn play_sound(sound: NotificationSound, custom: Option<&str>) {
     let Some(path) = embedded_sound_file(sound) else {
         return;
     };
-    play_custom_file(&path);
+    play_custom_file(&path, volume);
 }
 
 #[cfg(target_os = "windows")]
-fn play_custom_file(path: &Path) {
-    custom_audio::play(path);
+fn play_custom_file(path: &Path, volume: u32) {
+    custom_audio::play(path, volume);
 }
 
 #[cfg(target_os = "macos")]
-fn play_custom_file(path: &Path) {
+fn play_custom_file(path: &Path, volume: u32) {
     use std::process::Command;
 
     let path = path.to_path_buf();
+    let volume = volume.min(100);
     let _ = std::thread::Builder::new()
         .name("memori-custom-sound".to_string())
         .spawn(move || {
-            let _ = Command::new("afplay").arg(&path).status();
+            let _ = Command::new("afplay")
+                .arg("-v")
+                .arg(format!("{:.2}", volume as f32 / 100.0))
+                .arg(&path)
+                .status();
         });
 }
 
 #[cfg(target_os = "linux")]
-fn play_custom_file(path: &Path) {
+fn play_custom_file(path: &Path, volume: u32) {
     use std::process::Command;
 
     let path = path.to_path_buf();
+    let volume = volume.min(100);
     let _ = std::thread::Builder::new()
         .name("memori-custom-sound".to_string())
         .spawn(move || {
-            let candidates: [(&str, &[&str]); 4] = [
-                ("ffplay", &["-nodisp", "-autoexit", "-loglevel", "quiet"]),
-                ("mpv", &["--no-video", "--really-quiet"]),
-                ("paplay", &[]),
-                ("aplay", &["-q"]),
+            let pa_volume = volume * 65536 / 100;
+            let candidates: [(&str, Vec<String>); 4] = [
+                (
+                    "ffplay",
+                    vec![
+                        "-nodisp".to_string(),
+                        "-autoexit".to_string(),
+                        "-loglevel".to_string(),
+                        "quiet".to_string(),
+                        "-volume".to_string(),
+                        volume.to_string(),
+                    ],
+                ),
+                (
+                    "mpv",
+                    vec![
+                        "--no-video".to_string(),
+                        "--really-quiet".to_string(),
+                        format!("--volume={volume}"),
+                    ],
+                ),
+                ("paplay", vec![format!("--volume={pa_volume}")]),
+                ("aplay", vec!["-q".to_string()]),
             ];
             for (program, args) in candidates {
                 let mut command = Command::new(program);
-                command.args(args).arg(&path);
+                command.args(&args).arg(&path);
                 if let Ok(mut child) = command.spawn() {
                     if child.wait().is_ok_and(|status| status.success()) {
                         return;
@@ -165,8 +194,8 @@ fn play_custom_file(path: &Path) {
 }
 
 #[cfg(target_os = "android")]
-fn play_custom_file(path: &Path) {
-    crate::android::play_sound(path);
+fn play_custom_file(path: &Path, volume: u32) {
+    crate::android::play_sound(path, volume);
 }
 
 #[cfg(not(any(
@@ -175,7 +204,7 @@ fn play_custom_file(path: &Path) {
     target_os = "macos",
     target_os = "android"
 )))]
-fn play_custom_file(_path: &Path) {}
+fn play_custom_file(_path: &Path, _volume: u32) {}
 
 /// Reprodução de arquivos de áudio escolhidos pelo usuário no Windows via MCI,
 /// que aceita WAV, MP3 e outros formatos suportados pelo sistema.
@@ -238,7 +267,7 @@ mod custom_audio {
         format!("open \"{path}\"{kind} alias {alias}")
     }
 
-    pub fn play(path: &Path) {
+    pub fn play(path: &Path, volume: u32) {
         stop();
         let Some(path_str) = path.to_str().map(|value| value.replace('"', "")) else {
             return;
@@ -249,6 +278,7 @@ mod custom_audio {
             *slot = Some(alias.clone());
         }
         let thread_alias = alias.clone();
+        let mci_volume = volume.min(100) * 10;
         let spawned = std::thread::Builder::new()
             .name("memori-custom-sound".to_string())
             .spawn(move || {
@@ -257,6 +287,7 @@ mod custom_audio {
                     opened = mci(&format!("open \"{path_str}\" alias {thread_alias}")) == 0;
                 }
                 if opened {
+                    let _ = mci(&format!("setaudio {thread_alias} volume to {mci_volume}"));
                     let _ = mci(&format!("play {thread_alias} wait"));
                     let _ = mci(&format!("close {thread_alias}"));
                 }
