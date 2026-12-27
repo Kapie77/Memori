@@ -7,6 +7,7 @@ use chrono::{DateTime, Datelike, Duration, Local, Months, NaiveDate, Timelike, U
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
+use crate::hijri;
 use crate::i18n::{Language, Tr};
 use crate::theme::ThemeMode;
 
@@ -299,6 +300,10 @@ pub enum CalendarRule {
     /// `weekday`: 0 = segunda-feira ... 6 = domingo.
     /// `nth`: 1 a 5, ou -1 para o último dia da semana do mês.
     NthWeekday { month: u32, weekday: u32, nth: i32 },
+    /// Data no calendário islâmico Hijri (Umm al-Qura): mês 1-12, dia 1-30.
+    /// Como o ano Hijri é mais curto, a data gregoriana muda a cada ano e
+    /// pode ocorrer duas vezes no mesmo ano gregoriano.
+    Hijri { month: u32, day: u32 },
 }
 
 impl Default for CalendarRule {
@@ -313,7 +318,27 @@ impl CalendarRule {
         !matches!(self, Self::Annual { .. })
     }
 
-    /// Data da regra em um determinado ano (se a regra for válida).
+    /// Próxima ocorrência de uma data Hijri a partir de `from` (inclusive).
+    fn hijri_next_occurrence(month: u32, day: u32, from: NaiveDate) -> Option<NaiveDate> {
+        if !(1..=12).contains(&month) || !(1..=30).contains(&day) {
+            return None;
+        }
+        let approx = ((from.year() - 622) * 33) / 32;
+        let first_year = (approx - 2).max(hijri::HIJRI_MIN_YEAR);
+        let last_year = (approx + 3).min(hijri::HIJRI_MAX_YEAR);
+        let mut best: Option<NaiveDate> = None;
+        for hy in first_year..=last_year {
+            if let Some(date) = hijri::hijri_to_gregorian(hy, month, day) {
+                if date >= from && best.is_none_or(|current| date < current) {
+                    best = Some(date);
+                }
+            }
+        }
+        best
+    }
+
+    /// Data da regra em um determinado ano gregoriano (se a regra for válida).
+    /// Para datas Hijri, retorna a primeira ocorrência no ano gregoriano.
     pub fn date_in_year(self, year: i32) -> Option<NaiveDate> {
         match self {
             Self::Annual { month, day } => {
@@ -353,11 +378,20 @@ impl CalendarRule {
                     }
                 }
             }
+            Self::Hijri { month, day } => {
+                let start = NaiveDate::from_ymd_opt(year, 1, 1)?;
+                let end = NaiveDate::from_ymd_opt(year, 12, 31)?;
+                let first = Self::hijri_next_occurrence(month, day, start)?;
+                (first <= end).then_some(first)
+            }
         }
     }
 
     /// Próxima ocorrência da regra a partir de `from` (inclusive).
     pub fn next_occurrence(self, from: NaiveDate) -> Option<NaiveDate> {
+        if let Self::Hijri { month, day } = self {
+            return Self::hijri_next_occurrence(month, day, from);
+        }
         for offset in 0..=8 {
             let year = from.year() + offset;
             if let Some(date) = self.date_in_year(year) {
@@ -367,6 +401,16 @@ impl CalendarRule {
             }
         }
         None
+    }
+
+    /// A regra acontece exatamente na data informada?
+    pub fn occurs_on(self, date: NaiveDate) -> bool {
+        match self {
+            Self::Hijri { month, day } => {
+                Self::hijri_next_occurrence(month, day, date) == Some(date)
+            }
+            _ => self.date_in_year(date.year()) == Some(date),
+        }
     }
 }
 
@@ -435,7 +479,11 @@ pub struct CalendarEvent {
     /// Ano em que o popup já foi exibido por último.
     #[serde(default)]
     pub last_fired_year: Option<i32>,
-    /// Calendário de origem (ex.: `western`, `brazil`, `import`).
+    /// Data exata em que o popup foi exibido por último. Permite que uma data
+    /// Hijri dispare duas vezes no mesmo ano gregoriano.
+    #[serde(default)]
+    pub last_fired_on: Option<NaiveDate>,
+    /// Calendário de origem (ex.: `western`, `brazil`, `islamic`, `import`).
     #[serde(default)]
     pub source: Option<String>,
     #[serde(default = "default_created_at")]
@@ -472,6 +520,7 @@ impl CalendarEvent {
             sound_custom: None,
             sound_custom_data: None,
             last_fired_year: None,
+            last_fired_on: None,
             source,
             created_at: now,
         }
@@ -499,6 +548,40 @@ impl CalendarEvent {
             sound_custom: None,
             sound_custom_data: None,
             last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_hijri(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        month: u32,
+        day: u32,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::Hijri {
+                month: month.clamp(1, 12),
+                day: day.clamp(1, 30),
+            },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
             source,
             created_at: now,
         }
@@ -511,7 +594,7 @@ impl CalendarEvent {
 
     /// O evento acontece nessa data?
     pub fn occurs_on(&self, date: NaiveDate) -> bool {
-        self.date_in_year(date.year()) == Some(date)
+        self.rule.occurs_on(date)
     }
 
     /// Próxima ocorrência a partir de `from` (inclusive).
@@ -519,19 +602,32 @@ impl CalendarEvent {
         self.rule.next_occurrence(from)
     }
 
-    /// Se o evento acontece hoje e o horário já passou, marca o ano como já
+    /// Data exibida no popup/calendário para a ocorrência atual.
+    pub fn popup_date(&self, today: NaiveDate) -> NaiveDate {
+        self.last_fired_on
+            .or_else(|| self.date_in_year(today.year()))
+            .or_else(|| self.next_occurrence(today))
+            .unwrap_or(today)
+    }
+
+    /// Se o evento acontece hoje e o horário já passou, marca o dia como já
     /// exibido (evita um popup imediato ao criar um evento para hoje mais cedo).
     pub fn suppress_if_passed_today(&mut self, now: DateTime<Local>) {
         let today = now.date_naive();
         if self.occurs_on(today) && (self.hour, self.minute) <= (now.hour(), now.minute()) {
             self.last_fired_year = Some(today.year());
+            self.last_fired_on = Some(today);
         }
     }
 
-    /// Verifica se é hora de exibir o popup anual. Se for, marca o ano atual.
+    /// Verifica se é hora de exibir o popup anual. Se for, marca a data atual.
     pub fn take_due(&mut self, now: DateTime<Local>) -> bool {
         let today = now.date_naive();
-        if self.last_fired_year == Some(today.year()) {
+        if self.last_fired_on == Some(today) {
+            return false;
+        }
+        // Compatibilidade com dados antigos ainda sem `last_fired_on`.
+        if self.last_fired_on.is_none() && self.last_fired_year == Some(today.year()) {
             return false;
         }
         if !self.occurs_on(today) {
@@ -541,6 +637,7 @@ impl CalendarEvent {
             return false;
         }
         self.last_fired_year = Some(today.year());
+        self.last_fired_on = Some(today);
         true
     }
 }
@@ -1522,8 +1619,91 @@ mod tests {
         assert!(event.take_due(at));
         assert!(!event.take_due(at));
         assert_eq!(event.last_fired_year, Some(2026));
+        assert_eq!(event.last_fired_on, NaiveDate::from_ymd_opt(2026, 12, 25));
         assert!(event.take_due(next_year));
         assert_eq!(event.last_fired_year, Some(2027));
+        assert_eq!(event.last_fired_on, NaiveDate::from_ymd_opt(2027, 12, 25));
+    }
+
+    #[test]
+    fn annual_rule_after_date_returns_next_year() {
+        // Depois de 27/12/2026, 02/12 deve mostrar a próxima ocorrência em 2027.
+        let rule = CalendarRule::Annual { month: 12, day: 2 };
+        assert_eq!(
+            rule.next_occurrence(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()),
+            NaiveDate::from_ymd_opt(2027, 12, 2)
+        );
+        assert_eq!(
+            rule.next_occurrence(NaiveDate::from_ymd_opt(2026, 12, 2).unwrap()),
+            NaiveDate::from_ymd_opt(2026, 12, 2)
+        );
+    }
+
+    #[test]
+    fn calendar_rule_hijri_occurrences_and_serialization() {
+        // 1 Ramadan 1448 = 08/02/2027; 1 Ramadan 1449 = 28/01/2028.
+        let ramadan = CalendarRule::Hijri { month: 9, day: 1 };
+        assert!(ramadan.is_movable());
+        let json = serde_json::to_string(&ramadan).unwrap();
+        assert!(json.contains("\"kind\":\"hijri\""));
+        assert_eq!(
+            serde_json::from_str::<CalendarRule>(&json).unwrap(),
+            ramadan
+        );
+        assert_eq!(
+            ramadan.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 2, 8)
+        );
+        assert_eq!(
+            ramadan.next_occurrence(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()),
+            NaiveDate::from_ymd_opt(2027, 2, 8)
+        );
+        assert_eq!(
+            ramadan.next_occurrence(NaiveDate::from_ymd_opt(2027, 2, 9).unwrap()),
+            NaiveDate::from_ymd_opt(2028, 1, 28)
+        );
+
+        // 27 Rajab 1448 = 05/01/2027 e 27 Rajab 1449 = 25/12/2027: duas
+        // ocorrências no mesmo ano gregoriano.
+        let isra = CalendarEvent::with_hijri(
+            "Isra e Miraj",
+            "",
+            7,
+            27,
+            9,
+            0,
+            None,
+            Some("islamic".into()),
+            dt(2026, 12, 1, 0, 0),
+        );
+        let first_year = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        let second_year = NaiveDate::from_ymd_opt(2027, 12, 25).unwrap();
+        assert_eq!(isra.date_in_year(2027), Some(first_year));
+        assert_eq!(isra.next_occurrence(first_year), Some(first_year));
+        assert_eq!(
+            isra.next_occurrence(NaiveDate::from_ymd_opt(2027, 1, 6).unwrap()),
+            Some(second_year)
+        );
+        assert!(isra.occurs_on(first_year));
+        assert!(isra.occurs_on(second_year));
+
+        let mut event = isra;
+        use chrono::TimeZone;
+        let first_fire = Local.with_ymd_and_hms(2027, 1, 5, 9, 0, 0).unwrap();
+        assert!(event.take_due(first_fire));
+        assert!(!event.take_due(first_fire));
+        assert_eq!(event.last_fired_on, Some(first_year));
+        assert_eq!(event.last_fired_year, Some(2027));
+        let second_fire = Local.with_ymd_and_hms(2027, 12, 25, 9, 0, 0).unwrap();
+        assert!(event.take_due(second_fire));
+        assert_eq!(event.last_fired_on, Some(second_year));
+
+        // Dia 30 em mês de 29 dias é ajustado ao último dia real (29 Ramadã).
+        let ramadan_30 = CalendarRule::Hijri { month: 9, day: 30 };
+        assert_eq!(
+            ramadan_30.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 3, 8)
+        );
     }
 
     #[test]
@@ -1569,6 +1749,14 @@ mod tests {
         assert!(old.settings.notification_sounds.reminder_custom.is_none());
         assert!(old.settings.notification_sounds.calendar_custom.is_none());
         assert!(old.settings.notification_sounds.free_game_custom.is_none());
+
+        // Evento antigo, sem `last_fired_on`, continua carregando.
+        let old_event: CalendarEvent = serde_json::from_str(
+            r#"{"id":"00000000-0000-0000-0000-000000000001","title":"Natal","rule":{"kind":"annual","month":12,"day":25},"last_fired_year":2026}"#,
+        )
+        .unwrap();
+        assert_eq!(old_event.last_fired_year, Some(2026));
+        assert!(old_event.last_fired_on.is_none());
     }
 
     #[test]

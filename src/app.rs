@@ -161,6 +161,7 @@ enum EventDateMode {
     Fixed,
     Easter,
     NthWeekday,
+    Hijri,
 }
 
 struct EventEditorState {
@@ -176,6 +177,8 @@ struct EventEditorState {
     easter_offset: i32,
     weekday: u32,
     nth: i32,
+    hijri_month: u32,
+    hijri_day: u32,
     image: Option<String>,
     sound: Option<NotificationSound>,
     sound_custom: Option<String>,
@@ -185,6 +188,9 @@ struct EventEditorState {
 
 impl EventEditorState {
     fn new(date: NaiveDate) -> Self {
+        let (hijri_month, hijri_day) = crate::hijri::gregorian_to_hijri(date)
+            .map(|(_, month, day)| (month, day))
+            .unwrap_or((1, 1));
         Self {
             target: EditorTarget::New,
             session: next_editor_session(),
@@ -198,6 +204,8 @@ impl EventEditorState {
             easter_offset: 0,
             weekday: date.weekday().num_days_from_monday() as u32,
             nth: ((date.day() - 1) / 7 + 1) as i32,
+            hijri_month,
+            hijri_day,
             image: None,
             sound: None,
             sound_custom: None,
@@ -208,40 +216,60 @@ impl EventEditorState {
 
     fn from_event(event: &CalendarEvent) -> Self {
         let today = Local::now().date_naive();
+        let (hijri_default_month, hijri_default_day) = crate::hijri::gregorian_to_hijri(today)
+            .map(|(_, month, day)| (month, day))
+            .unwrap_or((1, 1));
         let fallback_date = event
             .date_in_year(today.year())
             .or_else(|| event.next_occurrence(today))
             .unwrap_or(today);
-        let (date_mode, month, day, easter_offset, weekday, nth) = match event.rule {
-            CalendarRule::Annual { month, day } => (
-                EventDateMode::Fixed,
-                month,
-                day,
-                0,
-                fallback_date.weekday().num_days_from_monday() as u32,
-                ((fallback_date.day() - 1) / 7 + 1) as i32,
-            ),
-            CalendarRule::Easter { offset_days } => (
-                EventDateMode::Easter,
-                fallback_date.month(),
-                fallback_date.day(),
-                offset_days,
-                fallback_date.weekday().num_days_from_monday() as u32,
-                ((fallback_date.day() - 1) / 7 + 1) as i32,
-            ),
-            CalendarRule::NthWeekday {
-                month,
-                weekday,
-                nth,
-            } => (
-                EventDateMode::NthWeekday,
-                month,
-                fallback_date.day(),
-                0,
-                weekday,
-                nth,
-            ),
-        };
+        let (date_mode, month, day, easter_offset, weekday, nth, hijri_month, hijri_day) =
+            match event.rule {
+                CalendarRule::Annual { month, day } => (
+                    EventDateMode::Fixed,
+                    month,
+                    day,
+                    0,
+                    fallback_date.weekday().num_days_from_monday() as u32,
+                    ((fallback_date.day() - 1) / 7 + 1) as i32,
+                    hijri_default_month,
+                    hijri_default_day,
+                ),
+                CalendarRule::Easter { offset_days } => (
+                    EventDateMode::Easter,
+                    fallback_date.month(),
+                    fallback_date.day(),
+                    offset_days,
+                    fallback_date.weekday().num_days_from_monday() as u32,
+                    ((fallback_date.day() - 1) / 7 + 1) as i32,
+                    hijri_default_month,
+                    hijri_default_day,
+                ),
+                CalendarRule::NthWeekday {
+                    month,
+                    weekday,
+                    nth,
+                } => (
+                    EventDateMode::NthWeekday,
+                    month,
+                    fallback_date.day(),
+                    0,
+                    weekday,
+                    nth,
+                    hijri_default_month,
+                    hijri_default_day,
+                ),
+                CalendarRule::Hijri { month, day } => (
+                    EventDateMode::Hijri,
+                    fallback_date.month(),
+                    fallback_date.day(),
+                    0,
+                    fallback_date.weekday().num_days_from_monday() as u32,
+                    ((fallback_date.day() - 1) / 7 + 1) as i32,
+                    month,
+                    day,
+                ),
+            };
         Self {
             target: EditorTarget::Existing(event.id),
             session: next_editor_session(),
@@ -255,6 +283,8 @@ impl EventEditorState {
             easter_offset,
             weekday,
             nth,
+            hijri_month,
+            hijri_day,
             image: event.image.clone(),
             sound: event.sound,
             sound_custom: event.sound_custom.clone(),
@@ -284,6 +314,10 @@ impl EventEditorState {
                     1..=5 => self.nth,
                     _ => 1,
                 },
+            },
+            EventDateMode::Hijri => CalendarRule::Hijri {
+                month: self.hijri_month.clamp(1, 12),
+                day: self.hijri_day.clamp(1, 30),
             },
         }
     }
@@ -1293,6 +1327,7 @@ impl RemindersApp {
                     sound_custom,
                     sound_custom_data: None,
                     last_fired_year: None,
+                    last_fired_on: None,
                     source: None,
                     created_at: self.now,
                 };
@@ -1314,6 +1349,7 @@ impl RemindersApp {
                     event.sound_custom = sound_custom;
                     if schedule_changed {
                         event.last_fired_year = None;
+                        event.last_fired_on = None;
                         event.suppress_if_passed_today(now_local);
                     }
                     toast_message = Some(tr.event_updated_toast(&title));
@@ -3296,18 +3332,6 @@ impl RemindersApp {
                             }
                         });
                 });
-                ui.add_space(8.0);
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new(format!(
-                            "v{}  •  {}",
-                            storage::APP_VERSION,
-                            tr.license_short
-                        ))
-                        .font(theme::regular(11.5))
-                        .color(theme::p().faint),
-                    );
-                });
             });
 
         // Marca do app no topo da barra lateral.
@@ -3324,11 +3348,19 @@ impl RemindersApp {
             ui.add_space(2.0);
             ui.vertical(|ui| {
                 ui.add_space(2.0);
-                ui.label(
-                    RichText::new("Memori")
-                        .font(theme::semibold(16.5))
-                        .color(theme::p().text),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.label(
+                        RichText::new("Memori")
+                            .font(theme::semibold(16.5))
+                            .color(theme::p().text),
+                    );
+                    ui.label(
+                        RichText::new(format!("v{}", storage::APP_VERSION))
+                            .font(theme::regular(11.0))
+                            .color(theme::p().faint),
+                    );
+                });
                 ui.label(
                     RichText::new(tr.app_tagline)
                         .font(theme::regular(12.0))
@@ -4711,8 +4743,8 @@ impl RemindersApp {
                                 ui.add_space(8.0);
                                 for event in &pack.events {
                                     let date_text = event
-                                        .date_in_year(today.year())
-                                        .or_else(|| event.next_occurrence(today))
+                                        .next_occurrence(today)
+                                        .or_else(|| event.date_in_year(today.year()))
                                         .map(|date| tr.format_date_short_with(date, date_format))
                                         .unwrap_or_else(|| tr.every_year.to_string());
                                     let time_text =
@@ -7349,6 +7381,7 @@ impl RemindersApp {
                                 (EventDateMode::Fixed, tr.event_date_mode_fixed),
                                 (EventDateMode::Easter, tr.event_date_mode_easter),
                                 (EventDateMode::NthWeekday, tr.event_date_mode_weekday),
+                                (EventDateMode::Hijri, tr.event_date_mode_hijri),
                             ] {
                                 if widgets::selectable_chip(ui, label, editor.date_mode == mode)
                                     .clicked()
@@ -7561,6 +7594,69 @@ impl RemindersApp {
                                     });
                                 });
                             }
+                            EventDateMode::Hijri => {
+                                ui.scope(|ui| {
+                                    ui.spacing_mut().interact_size.y = 38.0;
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(tr.label_month)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        egui::ComboBox::from_id_salt((
+                                            "event-hijri-month",
+                                            editor.session,
+                                        ))
+                                        .selected_text(
+                                            RichText::new(tr.hijri_month_name(editor.hijri_month))
+                                                .color(theme::p().text),
+                                        )
+                                        .width(190.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for month in 1..=12u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.hijri_month,
+                                                        month,
+                                                        tr.hijri_month_name(month),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                        ui.add_space(4.0);
+                                        ui.label(
+                                            RichText::new(tr.label_day)
+                                                .font(theme::regular(12.5))
+                                                .color(theme::p().muted),
+                                        );
+                                        if editor.hijri_day > 30 {
+                                            editor.hijri_day = 30;
+                                        }
+                                        egui::ComboBox::from_id_salt((
+                                            "event-hijri-day",
+                                            editor.session,
+                                        ))
+                                        .selected_text(
+                                            RichText::new(editor.hijri_day.to_string())
+                                                .color(theme::p().text),
+                                        )
+                                        .width(90.0)
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                for day in 1..=30u32 {
+                                                    ui.selectable_value(
+                                                        &mut editor.hijri_day,
+                                                        day,
+                                                        day.to_string(),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                    });
+                                });
+                            }
                         }
 
                         let preview_date = editor
@@ -7589,9 +7685,14 @@ impl RemindersApp {
                         }
                         if editor.date_mode != EventDateMode::Fixed {
                             ui.add_space(4.0);
+                            let description = if editor.date_mode == EventDateMode::Hijri {
+                                tr.event_hijri_note
+                            } else {
+                                tr.event_movable_desc
+                            };
                             ui.add(
                                 Label::new(
-                                    RichText::new(tr.event_movable_desc)
+                                    RichText::new(description)
                                         .font(theme::regular(11.5))
                                         .color(theme::p().muted),
                                 )
@@ -8131,7 +8232,7 @@ impl RemindersApp {
         let date_format = self.store.settings.date_format;
         let time_format = self.store.settings.time_format;
         let today = Local::now().date_naive();
-        let date = event.date_in_year(today.year()).unwrap_or(today);
+        let date = event.popup_date(today);
         let texture = event
             .image
             .as_ref()
@@ -8586,7 +8687,7 @@ impl RemindersApp {
                     .find(|event| event.id == *id)
                     .cloned()
                     .map(|event| {
-                        let date = event.date_in_year(today.year()).unwrap_or(today);
+                        let date = event.popup_date(today);
                         (*id, event, date)
                     })
             })
@@ -8763,7 +8864,7 @@ impl RemindersApp {
                         .iter()
                         .find(|event| event.id == id)
                     {
-                        let date = event.date_in_year(today.year()).unwrap_or(today);
+                        let date = event.popup_date(today);
                         self.view = View::Calendar;
                         self.selected_date = date;
                         self.calendar_year = date.year();

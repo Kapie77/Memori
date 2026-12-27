@@ -15,6 +15,7 @@ mod autostart;
 mod background;
 mod calendar;
 mod freegames;
+mod hijri;
 mod i18n;
 mod ime;
 #[cfg(not(target_os = "android"))]

@@ -20,6 +20,7 @@ use crate::storage;
 
 pub const WESTERN_PACK: &str = "western";
 pub const BRAZIL_PACK: &str = "brazil";
+pub const ISLAMIC_PACK: &str = "islamic";
 pub const IMPORTED_SOURCE: &str = "import";
 
 pub const MAX_IMPORT_EVENTS: usize = 2000;
@@ -122,6 +123,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
     let now = Utc::now();
     let src_western = Some(WESTERN_PACK.to_string());
     let src_brazil = Some(BRAZIL_PACK.to_string());
+    let src_islamic = Some(ISLAMIC_PACK.to_string());
 
     let western = vec![
         CalendarEvent::new_annual(
@@ -301,6 +303,119 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
         ),
     ];
 
+    let islamic = vec![
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_isra_title,
+            tr.pack_islamic_isra_desc,
+            7,
+            27,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_shaban_title,
+            tr.pack_islamic_shaban_desc,
+            8,
+            15,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_ramadan_title,
+            tr.pack_islamic_ramadan_desc,
+            9,
+            1,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_qadr_title,
+            tr.pack_islamic_qadr_desc,
+            9,
+            27,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_fitr_title,
+            tr.pack_islamic_fitr_desc,
+            10,
+            1,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_arafah_title,
+            tr.pack_islamic_arafah_desc,
+            12,
+            9,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_adha_title,
+            tr.pack_islamic_adha_desc,
+            12,
+            10,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_newyear_title,
+            tr.pack_islamic_newyear_desc,
+            1,
+            1,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_ashura_title,
+            tr.pack_islamic_ashura_desc,
+            1,
+            10,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+        CalendarEvent::with_hijri(
+            tr.pack_islamic_mawlid_title,
+            tr.pack_islamic_mawlid_desc,
+            3,
+            12,
+            9,
+            0,
+            None,
+            src_islamic.clone(),
+            now,
+        ),
+    ];
+
     vec![
         CalendarPack {
             id: WESTERN_PACK,
@@ -313,6 +428,12 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             name: tr.builtin_brazil_name,
             description: tr.builtin_brazil_desc,
             events: brazil,
+        },
+        CalendarPack {
+            id: ISLAMIC_PACK,
+            name: tr.builtin_islamic_name,
+            description: tr.builtin_islamic_desc,
+            events: islamic,
         },
     ]
 }
@@ -343,6 +464,7 @@ pub fn activate_pack(
         }
         event.id = Uuid::new_v4();
         event.last_fired_year = None;
+        event.last_fired_on = None;
         event.suppress_if_passed_today(now);
         events.push(event);
         added += 1;
@@ -511,6 +633,16 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         }
     }
     if rule.is_none() {
+        let month = obj.get("hijri_month").and_then(|v| v.as_u64());
+        let day = obj.get("hijri_day").and_then(|v| v.as_u64());
+        if let (Some(m), Some(d)) = (month, day) {
+            rule = Some(CalendarRule::Hijri {
+                month: m as u32,
+                day: d as u32,
+            });
+        }
+    }
+    if rule.is_none() {
         let month = obj.get("month").and_then(|v| v.as_u64());
         let day = obj.get("day").and_then(|v| v.as_u64());
         if let (Some(m), Some(d)) = (month, day) {
@@ -550,6 +682,9 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         .get("last_fired_year")
         .and_then(|v| v.as_i64())
         .map(|y| y as i32);
+    let last_fired_on = obj
+        .get("last_fired_on")
+        .and_then(|v| serde_json::from_value::<chrono::NaiveDate>(v.clone()).ok());
     let source = obj
         .get("source")
         .and_then(|v| v.as_str())
@@ -589,6 +724,7 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         sound_custom,
         sound_custom_data,
         last_fired_year,
+        last_fired_on,
         source,
         created_at,
     })
@@ -695,6 +831,7 @@ fn parse_ics_calendar(text: &str, tr: &Tr) -> Result<ImportedCalendar, String> {
                             sound_custom: None,
                             sound_custom_data: None,
                             last_fired_year: None,
+                            last_fired_on: None,
                             source: Some(IMPORTED_SOURCE.to_string()),
                             created_at: now,
                         });
@@ -884,11 +1021,13 @@ mod tests {
     fn easter_and_builtin_packs() {
         let packs_en = builtin_packs(Language::En);
         let packs_pt = builtin_packs(Language::PtBr);
-        assert_eq!(packs_en.len(), 2);
+        assert_eq!(packs_en.len(), 3);
         assert_eq!(packs_en[0].id, WESTERN_PACK);
         assert_eq!(packs_en[1].id, BRAZIL_PACK);
+        assert_eq!(packs_en[2].id, ISLAMIC_PACK);
         assert_eq!(packs_en[0].events.len(), 5);
         assert_eq!(packs_en[1].events.len(), 11);
+        assert_eq!(packs_en[2].events.len(), 10);
         assert_eq!(packs_pt[1].name, "Feriados Brasileiros");
         assert_ne!(packs_en[0].name, packs_pt[0].name);
 
@@ -925,6 +1064,69 @@ mod tests {
             good_friday.date_in_year(2026),
             chrono::NaiveDate::from_ymd_opt(2026, 4, 3)
         );
+    }
+
+    #[test]
+    fn islamic_pack_dates_and_export_roundtrip() {
+        let packs = builtin_packs(Language::PtBr);
+        let islamic = &packs[2];
+        assert_eq!(islamic.id, ISLAMIC_PACK);
+        assert_eq!(islamic.name, "Calendário Islâmico (Hijri)");
+        assert_eq!(islamic.events.len(), 10);
+        assert!(islamic.events.iter().all(|event| event.image.is_none()
+            && event.source.as_deref() == Some(ISLAMIC_PACK)
+            && event.rule.is_movable()
+            && (event.hour, event.minute) == (9, 0)));
+
+        let expected = [
+            ((7, 27), (2027, 1, 5)),
+            ((8, 15), (2027, 1, 23)),
+            ((9, 1), (2027, 2, 8)),
+            ((9, 27), (2027, 3, 6)),
+            ((10, 1), (2027, 3, 9)),
+            ((12, 9), (2027, 5, 15)),
+            ((12, 10), (2027, 5, 16)),
+            ((1, 1), (2027, 6, 6)),
+            ((1, 10), (2027, 6, 15)),
+            ((3, 12), (2027, 8, 14)),
+        ];
+        let jan1 = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        for ((month, day), (year, month_g, day_g)) in expected {
+            let rule = CalendarRule::Hijri { month, day };
+            let event = islamic
+                .events
+                .iter()
+                .find(|event| event.rule == rule)
+                .unwrap();
+            let date = chrono::NaiveDate::from_ymd_opt(year, month_g, day_g).unwrap();
+            assert_eq!(event.date_in_year(year), Some(date));
+            assert_eq!(event.next_occurrence(jan1), Some(date));
+            assert!(event.occurs_on(date));
+        }
+
+        // 27 Rajab ocorre duas vezes no ano gregoriano de 2027.
+        let isra = islamic
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::Hijri { month: 7, day: 27 })
+            .unwrap();
+        let after_first = chrono::NaiveDate::from_ymd_opt(2027, 1, 6).unwrap();
+        let second = chrono::NaiveDate::from_ymd_opt(2027, 12, 25).unwrap();
+        assert_eq!(isra.next_occurrence(after_first), Some(second));
+        assert!(isra.occurs_on(second));
+
+        let tr = Language::PtBr.tr();
+        let dir = std::env::temp_dir().join(format!("rc-cal-islamic-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("islamic.json");
+        export_events(&path, &islamic.events, Some("Islâmico")).unwrap();
+        let imported = import_calendar_file(&path, tr).unwrap();
+        assert_eq!(imported.events.len(), 10);
+        assert!(imported.events.iter().any(|event| event.rule
+            == CalendarRule::Hijri { month: 9, day: 1 }
+            && event.source.as_deref() == Some(ISLAMIC_PACK)));
+        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -1010,6 +1212,10 @@ mod tests {
         let removed_brazil = remove_pack(&mut events, BRAZIL_PACK);
         assert_eq!(removed_brazil, 8);
         assert_eq!(events.len(), 5);
+        let added_islamic = activate_pack(&mut events, &packs[2], now);
+        assert_eq!(added_islamic, 10);
+        assert!(pack_active(&events, ISLAMIC_PACK));
+        assert_eq!(remove_pack(&mut events, ISLAMIC_PACK), 10);
         let removed = remove_pack(&mut events, WESTERN_PACK);
         assert_eq!(removed, 5);
         assert!(events.is_empty());
@@ -1031,12 +1237,13 @@ mod tests {
             "events": [
                 {"title": "Christmas", "description": "Merry Christmas!", "date": "12-25", "time": "09:30", "sound": "bell", "sound_custom": "  C:\\sounds\\natal.mp3  "},
                 {"title": "New Year", "month": 1, "day": 1, "hour": 0, "minute": 0},
-                {"title": "Easter", "easter_offset": 0, "time": "10:00"}
+                {"title": "Easter", "easter_offset": 0, "time": "10:00"},
+                {"title": "Ramadan", "hijri_month": 9, "hijri_day": 1}
             ]
         }"#;
         let parsed = parse_calendar_text(json, tr).unwrap();
         assert_eq!(parsed.name.as_deref(), Some("My calendar"));
-        assert_eq!(parsed.events.len(), 3);
+        assert_eq!(parsed.events.len(), 4);
         assert_eq!(
             parsed.events[0].rule,
             CalendarRule::Annual { month: 12, day: 25 }
@@ -1054,6 +1261,10 @@ mod tests {
             CalendarRule::Easter { offset_days: 0 }
         );
         assert_eq!(parsed.events[2].source.as_deref(), Some(IMPORTED_SOURCE));
+        assert_eq!(
+            parsed.events[3].rule,
+            CalendarRule::Hijri { month: 9, day: 1 }
+        );
     }
 
     #[test]

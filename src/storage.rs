@@ -8,7 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Utc};
 #[cfg(not(target_os = "android"))]
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
@@ -406,6 +406,17 @@ pub fn sanitize_calendar_events(events: &mut [CalendarEvent], tr: &Tr) {
                     n => n,
                 };
             }
+            CalendarRule::Hijri { month, day } => {
+                *month = (*month).clamp(1, 12);
+                *day = (*day).clamp(1, 30);
+            }
+        }
+        // Migra dados antigos (só `last_fired_year`) e mantém os dois campos
+        // coerentes para compatibilidade com versões anteriores.
+        if let Some(date) = e.last_fired_on {
+            e.last_fired_year = Some(date.year());
+        } else if let Some(year) = e.last_fired_year {
+            e.last_fired_on = e.rule.date_in_year(year);
         }
         if let Some(image) = &e.image {
             let trimmed = image.trim();
@@ -926,6 +937,7 @@ mod tests {
             sound_custom: Some("   ".into()),
             sound_custom_data: None,
             last_fired_year: None,
+            last_fired_on: None,
             source: Some("  ".into()),
             created_at: Utc::now(),
         }];
@@ -938,6 +950,85 @@ mod tests {
         assert!(events[0].sound_custom.is_none());
         assert!(events[0].source.is_none());
         assert_eq!(events[0].rule, CalendarRule::Annual { month: 12, day: 31 });
+    }
+
+    #[test]
+    fn calendar_event_sanitization_clamps_hijri_and_migrates_last_fired() {
+        let mut events = vec![CalendarEvent {
+            id: uuid::Uuid::new_v4(),
+            title: "Ramadã".into(),
+            description: String::new(),
+            rule: CalendarRule::Hijri { month: 13, day: 40 },
+            hour: 9,
+            minute: 0,
+            image: None,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: Some(2027),
+            last_fired_on: None,
+            source: Some("islamic".into()),
+            created_at: Utc::now(),
+        }];
+        sanitize_calendar_events(&mut events, Language::En.tr());
+        assert_eq!(events[0].rule, CalendarRule::Hijri { month: 12, day: 30 });
+        // Dados antigos migram para a data exata em que dispararam.
+        assert!(events[0].last_fired_on.is_some());
+        assert_eq!(events[0].last_fired_year, Some(2027));
+
+        // Um evento com last_fired_on mantém o ano sincronizado.
+        let mut event = CalendarEvent::with_hijri(
+            "Isra",
+            "",
+            7,
+            27,
+            9,
+            0,
+            None,
+            Some("islamic".into()),
+            Utc::now(),
+        );
+        event.last_fired_on = chrono::NaiveDate::from_ymd_opt(2027, 1, 5);
+        let mut events = vec![event];
+        sanitize_calendar_events(&mut events, Language::En.tr());
+        assert_eq!(events[0].last_fired_year, Some(2027));
+        assert_eq!(
+            events[0].last_fired_on,
+            chrono::NaiveDate::from_ymd_opt(2027, 1, 5)
+        );
+    }
+
+    #[test]
+    fn backup_roundtrip_preserves_hijri_rule_and_last_fired_on() {
+        let path = temp_path("islamic-backup.json");
+        let mut store = Store::default();
+        let mut event = CalendarEvent::with_hijri(
+            "Início do Ramadã",
+            "",
+            9,
+            1,
+            9,
+            0,
+            None,
+            Some("islamic".into()),
+            Utc::now(),
+        );
+        event.last_fired_on = chrono::NaiveDate::from_ymd_opt(2027, 2, 8);
+        event.last_fired_year = Some(2027);
+        store.calendar_events.push(event);
+        export_backup(&store, &path, BackupScope::Calendar).unwrap();
+        let imported = import_backup(&path, Language::PtBr.tr()).unwrap();
+        assert_eq!(imported.calendar_events.len(), 1);
+        assert_eq!(
+            imported.calendar_events[0].rule,
+            CalendarRule::Hijri { month: 9, day: 1 }
+        );
+        assert_eq!(
+            imported.calendar_events[0].last_fired_on,
+            chrono::NaiveDate::from_ymd_opt(2027, 2, 8)
+        );
+        assert_eq!(imported.calendar_events[0].last_fired_year, Some(2027));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

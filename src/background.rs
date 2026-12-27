@@ -252,29 +252,29 @@ fn next_trigger_millis(store: &Store, now_local: chrono::DateTime<Local>) -> Opt
 
     let today = now_local.date_naive();
     for event in &store.calendar_events {
-        for offset in 0..=8 {
-            let year = today.year() + offset;
-            if event.last_fired_year == Some(year) {
-                continue;
+        let from = if event.last_fired_on == Some(today)
+            || (event.last_fired_on.is_none() && event.last_fired_year == Some(today.year()))
+        {
+            match today.succ_opt() {
+                Some(next) => next,
+                None => continue,
             }
-            let Some(date) = event.date_in_year(year) else {
-                continue;
-            };
-            let Some(naive) = date.and_hms_opt(event.hour.min(23), event.minute.min(59), 0) else {
-                continue;
-            };
-            let Some(local) = Local.from_local_datetime(&naive).earliest() else {
-                continue;
-            };
-            if local < now_local {
-                if date == today {
-                    consider(now_utc.timestamp_millis());
-                    break;
-                }
-                continue;
-            }
+        } else {
+            today
+        };
+        let Some(date) = event.next_occurrence(from) else {
+            continue;
+        };
+        let Some(naive) = date.and_hms_opt(event.hour.min(23), event.minute.min(59), 0) else {
+            continue;
+        };
+        let Some(local) = Local.from_local_datetime(&naive).earliest() else {
+            continue;
+        };
+        if local < now_local {
+            consider(now_utc.timestamp_millis());
+        } else {
             consider(local.timestamp_millis());
-            break;
         }
     }
 

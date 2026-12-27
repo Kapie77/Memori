@@ -1206,6 +1206,58 @@ impl Tr {
         }
     }
 
+    /// Nome do mês no calendário islâmico Hijri (1 = Muharram ... 12 = Dhu al-Hijjah).
+    pub fn hijri_month_name(&self, month: u32) -> &'static str {
+        let index = (month.clamp(1, 12) - 1) as usize;
+        const EN: [&str; 12] = [
+            "Muharram",
+            "Safar",
+            "Rabi' al-Awwal",
+            "Rabi' al-Thani",
+            "Jumada al-Awwal",
+            "Jumada al-Thani",
+            "Rajab",
+            "Sha'ban",
+            "Ramadan",
+            "Shawwal",
+            "Dhu al-Qi'dah",
+            "Dhu al-Hijjah",
+        ];
+        const PT: [&str; 12] = [
+            "Muharram",
+            "Safar",
+            "Rabi' al-Awwal",
+            "Rabi' al-Thani",
+            "Jumada al-Awwal",
+            "Jumada al-Thani",
+            "Rajab",
+            "Sha'ban",
+            "Ramadã",
+            "Shawwal",
+            "Dhu al-Qi'dah",
+            "Dhu al-Hijjah",
+        ];
+        const ES: [&str; 12] = [
+            "Muharram",
+            "Safar",
+            "Rabi' al-Awwal",
+            "Rabi' al-Thani",
+            "Jumada al-Awwal",
+            "Jumada al-Thani",
+            "Rajab",
+            "Sha'ban",
+            "Ramadán",
+            "Shawwal",
+            "Dhu al-Qi'dah",
+            "Dhu al-Hijjah",
+        ];
+        match self.lang {
+            Language::En => EN[index],
+            Language::PtBr => PT[index],
+            Language::Es => ES[index],
+        }
+    }
+
     pub fn month_short(&self, month: u32) -> &'static str {
         let index = (month.clamp(1, 12) - 1) as usize;
         const EN: [&str; 12] = [
@@ -1748,6 +1800,7 @@ impl Tr {
         match source {
             Some("western") => Some(self.builtin_western_name.to_string()),
             Some("brazil") => Some(self.builtin_brazil_name.to_string()),
+            Some("islamic") => Some(self.builtin_islamic_name.to_string()),
             Some("import") => Some(self.event_source_imported.to_string()),
             Some(other) if !other.is_empty() => Some(other.to_string()),
             _ => None,
@@ -1769,7 +1822,6 @@ define_tr! {
     nav_calendars: "Calendars", "Calendários", "Calendarios";
     every_year: "Every year", "Todo ano", "Cada año";
     search_hint: "Search reminders...", "Buscar lembretes...", "Buscar recordatorios...";
-    license_short: "GPL-3.0 License", "Licença GPL-3.0", "Licencia GPL-3.0";
     settings: "Settings", "Configurações", "Configuración";
     import_backup: "Import backup", "Importar backup", "Importar copia de seguridad";
     export_backup: "Export backup", "Exportar backup", "Exportar copia de seguridad";
@@ -2100,8 +2152,10 @@ define_tr! {
     event_date_mode_fixed: "Fixed date", "Data fixa", "Fecha fija";
     event_date_mode_easter: "Based on Easter", "Baseada na Páscoa", "Basada en Pascua";
     event_date_mode_weekday: "Weekday of month", "Dia da semana do mês", "Día de la semana del mes";
+    event_date_mode_hijri: "Islamic (Hijri) calendar", "Calendário islâmico (Hijri)", "Calendario islámico (Hijri)";
     event_movable_badge: "Movable date", "Data móvel", "Fecha móvil";
-    event_movable_desc: "Movable dates change every year according to Easter or the weekday of the month.", "Datas móveis mudam a cada ano conforme a Páscoa ou o dia da semana do mês.", "Las fechas móviles cambian cada año según la Pascua o el día de la semana del mes.";
+    event_movable_desc: "Movable dates change every year according to Easter, the weekday of the month or the Islamic calendar.", "Datas móveis mudam a cada ano conforme a Páscoa, o dia da semana do mês ou o calendário islâmico.", "Las fechas móviles cambian cada año según la Pascua, el día de la semana del mes o el calendario islámico.";
+    event_hijri_note: "Based on the Umm al-Qura lunar calendar. The Hijri year is about 11 days shorter, so the Gregorian date changes every year.", "Baseado no calendário lunar Umm al-Qura. O ano Hijri é cerca de 11 dias mais curto, por isso a data gregoriana muda a cada ano.", "Basado en el calendario lunar Umm al-Qura. El año Hijri es unos 11 días más corto, por eso la fecha gregoriana cambia cada año.";
     event_easter_days_label: "Days from Easter Sunday", "Dias em relação ao Domingo de Páscoa", "Días respecto al Domingo de Pascua";
     event_easter_before: "Before", "Antes", "Antes";
     event_easter_after: "After", "Depois", "Después";
@@ -2141,6 +2195,8 @@ define_tr! {
     builtin_western_desc: "New Year, Valentine's Day, Easter, Halloween and Christmas, with illustrations.", "Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal, com ilustrações.", "Año Nuevo, Día de San Valentín, Pascua, Halloween y Navidad, con ilustraciones.";
     builtin_brazil_name: "Brazilian Holidays", "Feriados Brasileiros", "Feriados de Brasil";
     builtin_brazil_desc: "Brazilian national holidays, including movable dates such as Carnival, Good Friday and Easter, plus Christmas.", "Feriados nacionais do Brasil, incluindo datas móveis como Carnaval, Paixão de Cristo e Páscoa, além do Natal.", "Feriados nacionales de Brasil, incluidas fechas móviles como Carnaval, Viernes Santo y Pascua, además de Navidad.";
+    builtin_islamic_name: "Islamic Calendar (Hijri)", "Calendário Islâmico (Hijri)", "Calendario Islámico (Hijri)";
+    builtin_islamic_desc: "Hijri lunar calendar (Umm al-Qura) with Ramadan, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid and other dates. Dates move earlier each year.", "Calendário lunar Hijri (Umm al-Qura) com Ramadã, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid e outras datas. As datas mudam de ano a ano.", "Calendario lunar Hijri (Umm al-Qura) con Ramadán, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid y otras fechas. Las fechas se adelantan cada año.";
     import_url_label: "Calendar address (JSON or ICS)", "Endereço do calendário (JSON ou ICS)", "Dirección del calendario (JSON o ICS)";
     import_url_hint: "https://example.com/calendar.ics", "https://exemplo.com/calendario.ics", "https://ejemplo.com/calendario.ics";
     import_url_button: "Import from URL", "Importar da internet", "Importar desde URL";
@@ -2195,6 +2251,26 @@ define_tr! {
     pack_good_friday_desc: "Movable date: Friday before Easter Sunday, 2 days before Easter.", "Data móvel: sexta-feira santa, 2 dias antes da Páscoa.", "Fecha móvil: viernes antes del Domingo de Pascua, 2 días antes.";
     pack_labor_title: "Labor Day", "Dia Mundial do Trabalho", "Día del Trabajador";
     pack_labor_desc: "International Workers' Day.", "Dia Mundial do Trabalho.", "Día Internacional de los Trabajadores.";
+    pack_islamic_isra_title: "Isra and Mi'raj", "Isra e Miraj", "Isra y Miraj";
+    pack_islamic_isra_desc: "The Night Journey and Ascension of the Prophet — 27 Rajab.", "A Noite da Ascensão do Profeta — 27 Rajab.", "La Noche de la Ascensión del Profeta — 27 Rajab.";
+    pack_islamic_shaban_title: "Mid-Sha'ban", "Meio de Sha'ban", "Mitad de Sha'ban";
+    pack_islamic_shaban_desc: "Laylat al-Bara'ah (Middle of Sha'ban) — 15 Sha'ban.", "Laylat al-Bara'ah (Meio de Sha'ban) — 15 Sha'ban.", "Laylat al-Bara'ah (Mitad de Sha'ban) — 15 Sha'ban.";
+    pack_islamic_ramadan_title: "Start of Ramadan", "Início do Ramadã", "Inicio del Ramadán";
+    pack_islamic_ramadan_desc: "First day of the holy month of fasting — 1 Ramadan.", "Primeiro dia do mês sagrado de jejum — 1 Ramadã.", "Primer día del mes sagrado de ayuno — 1 Ramadán.";
+    pack_islamic_qadr_title: "Laylat al-Qadr", "Laylat al-Qadr", "Laylat al-Qadr";
+    pack_islamic_qadr_desc: "The Night of Decree, on the 27th night of Ramadan.", "A Noite do Destino, na 27ª noite do Ramadã.", "La Noche del Destino, en la 27.ª noche del Ramadán.";
+    pack_islamic_fitr_title: "Eid al-Fitr", "Eid al-Fitr", "Eid al-Fitr";
+    pack_islamic_fitr_desc: "Festival of Breaking the Fast, marking the end of Ramadan — 1 Shawwal.", "Festa do Fim do Jejum, que marca o fim do Ramadã — 1 Shawwal.", "Fiesta del Fin del Ayuno, que marca el final del Ramadán — 1 Shawwal.";
+    pack_islamic_arafah_title: "Day of Arafah", "Dia de Arafah", "Día de Arafah";
+    pack_islamic_arafah_desc: "The day of standing at Arafah during the Hajj pilgrimage — 9 Dhu al-Hijjah.", "O dia de permanência em Arafah durante a peregrinação do Hajj — 9 Dhu al-Hijjah.", "El día de la permanencia en Arafah durante la peregrinación del Hajj — 9 Dhu al-Hijjah.";
+    pack_islamic_adha_title: "Eid al-Adha", "Eid al-Adha", "Eid al-Adha";
+    pack_islamic_adha_desc: "Festival of Sacrifice — 10 Dhu al-Hijjah.", "Festa do Sacrifício — 10 Dhu al-Hijjah.", "Fiesta del Sacrificio — 10 Dhu al-Hijjah.";
+    pack_islamic_newyear_title: "Islamic New Year", "Ano Novo Islâmico", "Año Nuevo Islámico";
+    pack_islamic_newyear_desc: "First day of Muharram, the start of the Hijri year — 1 Muharram.", "Primeiro dia de Muharram, início do ano Hijri — 1 Muharram.", "Primer día de Muharram, inicio del año Hijri — 1 Muharram.";
+    pack_islamic_ashura_title: "Ashura", "Ashura", "Ashura";
+    pack_islamic_ashura_desc: "Tenth day of Muharram.", "Décimo dia de Muharram.", "Décimo día de Muharram.";
+    pack_islamic_mawlid_title: "Mawlid", "Mawlid", "Mawlid";
+    pack_islamic_mawlid_desc: "Birthday of the Prophet Muhammad — 12 Rabi' al-Awwal.", "Nascimento do Profeta Muhammad — 12 Rabi' al-Awwal.", "Nacimiento del Profeta Mahoma — 12 Rabi' al-Awwal.";
 
     // ----- Free Games -----
     free_games_title: "Free Games", "Jogos Grátis", "Juegos Gratis";
