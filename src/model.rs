@@ -292,8 +292,17 @@ impl Reminder {
 pub enum CalendarRule {
     /// Data fixa no ano (ex.: 25 de dezembro).
     Annual { month: u32, day: u32 },
+    /// Data fixa no calendário juliano (ex.: 25 de dezembro juliano =
+    /// 7 de janeiro no calendário gregoriano).
+    JulianAnnual { month: u32, day: u32 },
     /// Data móvel calculada a partir do Domingo de Páscoa.
     Easter {
+        #[serde(default)]
+        offset_days: i32,
+    },
+    /// Data móvel calculada a partir da Páscoa ortodoxa (computus juliano
+    /// convertido para o calendário gregoriano).
+    OrthodoxEaster {
         #[serde(default)]
         offset_days: i32,
     },
@@ -322,7 +331,7 @@ impl Default for CalendarRule {
 impl CalendarRule {
     /// A data varia de um ano para o outro?
     pub fn is_movable(self) -> bool {
-        !matches!(self, Self::Annual { .. })
+        !matches!(self, Self::Annual { .. } | Self::JulianAnnual { .. })
     }
 
     /// Próxima ocorrência de uma data Hijri a partir de `from` (inclusive).
@@ -376,8 +385,25 @@ impl CalendarRule {
                 let max_day = days_in_month(year, month);
                 NaiveDate::from_ymd_opt(year, month, day.clamp(1, max_day))
             }
+            Self::JulianAnnual { month, day } => {
+                if !(1..=12).contains(&month) {
+                    return None;
+                }
+                for julian_year in [year, year - 1, year + 1] {
+                    if let Some(date) = julian_to_gregorian(julian_year, month, day) {
+                        if date.year() == year {
+                            return Some(date);
+                        }
+                    }
+                }
+                None
+            }
             Self::Easter { offset_days } => {
                 let easter = easter_date(year)?;
+                easter.checked_add_signed(Duration::days(i64::from(offset_days)))
+            }
+            Self::OrthodoxEaster { offset_days } => {
+                let easter = orthodox_easter_date(year)?;
                 easter.checked_add_signed(Duration::days(i64::from(offset_days)))
             }
             Self::NthWeekday {
@@ -490,6 +516,52 @@ pub fn easter_date(year: i32) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year, month as u32, day as u32)
 }
 
+/// Domingo de Páscoa ortodoxa (computus juliano convertido para o calendário
+/// gregoriano).
+pub fn orthodox_easter_date(year: i32) -> Option<NaiveDate> {
+    let a = year % 4;
+    let b = year % 7;
+    let c = year % 19;
+    let d = (19 * c + 15) % 30;
+    let e = (2 * a + 4 * b - d + 34) % 7;
+    let month = (d + e + 114) / 31;
+    let day = ((d + e + 114) % 31) + 1;
+    julian_to_gregorian(year, month as u32, day as u32)
+}
+
+/// Converte uma data do calendário juliano para o calendário gregoriano.
+pub fn julian_to_gregorian(year: i32, month: u32, day: u32) -> Option<NaiveDate> {
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    let leap = year.rem_euclid(4) == 0;
+    let max_day = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if day < 1 || day > max_day {
+        return None;
+    }
+    // Dia juliano (JDN) a partir da data juliana.
+    let a = (14 - month as i64) / 12;
+    let y = i64::from(year) + 4800 - a;
+    let m = i64::from(month) + 12 * a - 3;
+    let jdn = i64::from(day) + (153 * m + 2) / 5 + 365 * y + y / 4 - 32083;
+    // Data gregoriana a partir do JDN.
+    let a = jdn + 32044;
+    let b = (4 * a + 3) / 146097;
+    let c = a - 146097 * b / 4;
+    let d = (4 * c + 3) / 1461;
+    let e = c - 1461 * d / 4;
+    let m = (5 * e + 2) / 153;
+    let day = e - (153 * m + 2) / 5 + 1;
+    let month = m + 3 - 12 * (m / 10);
+    let year = 100 * b + d - 4800 + m / 10;
+    NaiveDate::from_ymd_opt(year as i32, month as u32, day as u32)
+}
+
 /// Um evento anual do calendário (separado dos lembretes recorrentes).
 ///
 /// Dispara um popup uma vez por ano, na data e no horário programados.
@@ -583,6 +655,68 @@ impl CalendarEvent {
             title: title.into().trim().to_string(),
             description: description.into().trim().to_string(),
             rule: CalendarRule::Easter { offset_days },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_orthodox_easter(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        offset_days: i32,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::OrthodoxEaster { offset_days },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_julian_annual(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        month: u32,
+        day: u32,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::JulianAnnual {
+                month: month.clamp(1, 12),
+                day: day.clamp(1, 31),
+            },
             hour: hour.min(23),
             minute: minute.min(59),
             image,
@@ -1601,6 +1735,79 @@ mod tests {
         assert_eq!(easter_date(2026), NaiveDate::from_ymd_opt(2026, 4, 5));
         assert_eq!(easter_date(2027), NaiveDate::from_ymd_opt(2027, 3, 28));
         assert_eq!(easter_date(2024), NaiveDate::from_ymd_opt(2024, 3, 31));
+    }
+
+    #[test]
+    fn orthodox_easter_and_julian_dates_are_correct() {
+        assert_eq!(
+            orthodox_easter_date(2023),
+            NaiveDate::from_ymd_opt(2023, 4, 16)
+        );
+        assert_eq!(
+            orthodox_easter_date(2024),
+            NaiveDate::from_ymd_opt(2024, 5, 5)
+        );
+        assert_eq!(
+            orthodox_easter_date(2025),
+            NaiveDate::from_ymd_opt(2025, 4, 20)
+        );
+        assert_eq!(
+            orthodox_easter_date(2026),
+            NaiveDate::from_ymd_opt(2026, 4, 12)
+        );
+        assert_eq!(
+            orthodox_easter_date(2027),
+            NaiveDate::from_ymd_opt(2027, 5, 2)
+        );
+
+        // Datas fixas julianas convertidas para o gregoriano.
+        assert_eq!(
+            julian_to_gregorian(2026, 12, 25),
+            NaiveDate::from_ymd_opt(2027, 1, 7)
+        );
+        assert_eq!(
+            julian_to_gregorian(2027, 1, 6),
+            NaiveDate::from_ymd_opt(2027, 1, 19)
+        );
+        assert_eq!(
+            julian_to_gregorian(2027, 8, 15),
+            NaiveDate::from_ymd_opt(2027, 8, 28)
+        );
+        assert_eq!(julian_to_gregorian(2027, 2, 30), None);
+        assert_eq!(julian_to_gregorian(2027, 13, 1), None);
+
+        let christmas = CalendarRule::JulianAnnual { month: 12, day: 25 };
+        assert!(!christmas.is_movable());
+        assert_eq!(
+            christmas.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 1, 7)
+        );
+        assert!(christmas.occurs_on(NaiveDate::from_ymd_opt(2027, 1, 7).unwrap()));
+        assert_eq!(
+            christmas.next_occurrence(NaiveDate::from_ymd_opt(2027, 1, 8).unwrap()),
+            NaiveDate::from_ymd_opt(2028, 1, 7)
+        );
+        let json = serde_json::to_string(&christmas).unwrap();
+        assert!(json.contains("\"kind\":\"julian_annual\""));
+        assert_eq!(
+            serde_json::from_str::<CalendarRule>(&json).unwrap(),
+            christmas
+        );
+
+        let pascha = CalendarRule::OrthodoxEaster { offset_days: 0 };
+        assert!(pascha.is_movable());
+        assert_eq!(
+            pascha.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 5, 2)
+        );
+        let ascension = CalendarRule::OrthodoxEaster { offset_days: 39 };
+        assert_eq!(
+            ascension.date_in_year(2027),
+            NaiveDate::from_ymd_opt(2027, 6, 10)
+        );
+        let json = serde_json::to_string(&pascha).unwrap();
+        assert!(json.contains("\"kind\":\"orthodox_easter\""));
+        assert_eq!(serde_json::from_str::<CalendarRule>(&json).unwrap(), pascha);
     }
 
     #[test]

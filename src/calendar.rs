@@ -23,6 +23,7 @@ pub const BRAZIL_PACK: &str = "brazil";
 pub const ISLAMIC_PACK: &str = "islamic";
 pub const CHINESE_PACK: &str = "chinese";
 pub const CATHOLIC_PACK: &str = "catholic";
+pub const ORTHODOX_PACK: &str = "orthodox";
 pub const IMPORTED_SOURCE: &str = "import";
 
 pub const MAX_IMPORT_EVENTS: usize = 2000;
@@ -128,6 +129,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
     let src_islamic = Some(ISLAMIC_PACK.to_string());
     let src_chinese = Some(CHINESE_PACK.to_string());
     let src_catholic = Some(CATHOLIC_PACK.to_string());
+    let src_orthodox = Some(ORTHODOX_PACK.to_string());
 
     let western = vec![
         CalendarEvent::new_annual(
@@ -700,6 +702,261 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
         ),
     ];
 
+    let orthodox = vec![
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_circumcision_title,
+            tr.pack_orthodox_circumcision_desc,
+            1,
+            1,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_theophany_title,
+            tr.pack_orthodox_theophany_desc,
+            1,
+            6,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_meeting_title,
+            tr.pack_orthodox_meeting_desc,
+            2,
+            2,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_annunciation_title,
+            tr.pack_orthodox_annunciation_desc,
+            3,
+            25,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_john_baptist_title,
+            tr.pack_orthodox_john_baptist_desc,
+            6,
+            24,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_peter_paul_title,
+            tr.pack_orthodox_peter_paul_desc,
+            6,
+            29,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_transfiguration_title,
+            tr.pack_orthodox_transfiguration_desc,
+            8,
+            6,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_dormition_title,
+            tr.pack_orthodox_dormition_desc,
+            8,
+            15,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_nativity_theotokos_title,
+            tr.pack_orthodox_nativity_theotokos_desc,
+            9,
+            8,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_cross_title,
+            tr.pack_orthodox_cross_desc,
+            9,
+            14,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_entry_theotokos_title,
+            tr.pack_orthodox_entry_theotokos_desc,
+            11,
+            21,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_julian_annual(
+            tr.pack_orthodox_christmas_title,
+            tr.pack_orthodox_christmas_desc,
+            12,
+            25,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_forgiveness_title,
+            tr.pack_orthodox_forgiveness_desc,
+            -49,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_clean_monday_title,
+            tr.pack_orthodox_clean_monday_desc,
+            -48,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_orthodoxy_title,
+            tr.pack_orthodox_orthodoxy_desc,
+            -42,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_palm_title,
+            tr.pack_orthodox_palm_desc,
+            -7,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_holy_thursday_title,
+            tr.pack_orthodox_holy_thursday_desc,
+            -3,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_great_friday_title,
+            tr.pack_orthodox_great_friday_desc,
+            -2,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_great_saturday_title,
+            tr.pack_orthodox_great_saturday_desc,
+            -1,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_pascha_title,
+            tr.pack_orthodox_pascha_desc,
+            0,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_thomas_title,
+            tr.pack_orthodox_thomas_desc,
+            7,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_ascension_title,
+            tr.pack_orthodox_ascension_desc,
+            39,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_pentecost_title,
+            tr.pack_orthodox_pentecost_desc,
+            49,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+        CalendarEvent::with_orthodox_easter(
+            tr.pack_orthodox_all_saints_title,
+            tr.pack_orthodox_all_saints_desc,
+            56,
+            9,
+            0,
+            None,
+            src_orthodox.clone(),
+            now,
+        ),
+    ];
+
     vec![
         CalendarPack {
             id: WESTERN_PACK,
@@ -730,6 +987,12 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             name: tr.builtin_catholic_name,
             description: tr.builtin_catholic_desc,
             events: catholic,
+        },
+        CalendarPack {
+            id: ORTHODOX_PACK,
+            name: tr.builtin_orthodox_name,
+            description: tr.builtin_orthodox_desc,
+            events: orthodox,
         },
     ]
 }
@@ -925,6 +1188,23 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         if let Some(offset) = obj.get("easter_offset").and_then(|v| v.as_i64()) {
             rule = Some(CalendarRule::Easter {
                 offset_days: offset as i32,
+            });
+        }
+    }
+    if rule.is_none() {
+        if let Some(offset) = obj.get("orthodox_easter_offset").and_then(|v| v.as_i64()) {
+            rule = Some(CalendarRule::OrthodoxEaster {
+                offset_days: offset as i32,
+            });
+        }
+    }
+    if rule.is_none() {
+        let month = obj.get("julian_month").and_then(|v| v.as_u64());
+        let day = obj.get("julian_day").and_then(|v| v.as_u64());
+        if let (Some(m), Some(d)) = (month, day) {
+            rule = Some(CalendarRule::JulianAnnual {
+                month: m as u32,
+                day: d as u32,
             });
         }
     }
@@ -1335,17 +1615,19 @@ mod tests {
     fn easter_and_builtin_packs() {
         let packs_en = builtin_packs(Language::En);
         let packs_pt = builtin_packs(Language::PtBr);
-        assert_eq!(packs_en.len(), 5);
+        assert_eq!(packs_en.len(), 6);
         assert_eq!(packs_en[0].id, WESTERN_PACK);
         assert_eq!(packs_en[1].id, BRAZIL_PACK);
         assert_eq!(packs_en[2].id, ISLAMIC_PACK);
         assert_eq!(packs_en[3].id, CHINESE_PACK);
         assert_eq!(packs_en[4].id, CATHOLIC_PACK);
+        assert_eq!(packs_en[5].id, ORTHODOX_PACK);
         assert_eq!(packs_en[0].events.len(), 5);
         assert_eq!(packs_en[1].events.len(), 11);
         assert_eq!(packs_en[2].events.len(), 10);
         assert_eq!(packs_en[3].events.len(), 9);
         assert_eq!(packs_en[4].events.len(), 17);
+        assert_eq!(packs_en[5].events.len(), 24);
         assert_eq!(packs_pt[1].name, "Feriados Brasileiros");
         assert_ne!(packs_en[0].name, packs_pt[0].name);
 
@@ -1644,6 +1926,181 @@ mod tests {
     }
 
     #[test]
+    fn orthodox_pack_dates_and_export_roundtrip() {
+        let packs = builtin_packs(Language::PtBr);
+        let orthodox = &packs[5];
+        assert_eq!(orthodox.id, ORTHODOX_PACK);
+        assert_eq!(orthodox.name, "Calendário da Igreja Ortodoxa");
+        assert_eq!(orthodox.events.len(), 24);
+        assert!(orthodox.events.iter().all(|event| event.image.is_none()
+            && event.source.as_deref() == Some(ORTHODOX_PACK)
+            && (event.hour, event.minute) == (9, 0)));
+
+        let expected = [
+            (
+                CalendarRule::JulianAnnual { month: 1, day: 1 },
+                (2027, 1, 14),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 1, day: 6 },
+                (2027, 1, 19),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 2, day: 2 },
+                (2027, 2, 15),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 3, day: 25 },
+                (2027, 4, 7),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 6, day: 24 },
+                (2027, 7, 7),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 6, day: 29 },
+                (2027, 7, 12),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 8, day: 6 },
+                (2027, 8, 19),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 8, day: 15 },
+                (2027, 8, 28),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 9, day: 8 },
+                (2027, 9, 21),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 9, day: 14 },
+                (2027, 9, 27),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 11, day: 21 },
+                (2027, 12, 4),
+            ),
+            (
+                CalendarRule::JulianAnnual { month: 12, day: 25 },
+                (2027, 1, 7),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -49 },
+                (2027, 3, 14),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -48 },
+                (2027, 3, 15),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -42 },
+                (2027, 3, 21),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -7 },
+                (2027, 4, 25),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -3 },
+                (2027, 4, 29),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -2 },
+                (2027, 4, 30),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: -1 },
+                (2027, 5, 1),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: 0 },
+                (2027, 5, 2),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: 7 },
+                (2027, 5, 9),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: 39 },
+                (2027, 6, 10),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: 49 },
+                (2027, 6, 20),
+            ),
+            (
+                CalendarRule::OrthodoxEaster { offset_days: 56 },
+                (2027, 6, 27),
+            ),
+        ];
+        let jan1 = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        for (rule, (year, month, day)) in expected {
+            let event = orthodox
+                .events
+                .iter()
+                .find(|event| event.rule == rule)
+                .unwrap();
+            let date = chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap();
+            assert_eq!(event.date_in_year(year), Some(date));
+            assert_eq!(event.next_occurrence(jan1), Some(date));
+            assert!(event.occurs_on(date));
+        }
+        assert_eq!(
+            orthodox
+                .events
+                .iter()
+                .filter(|event| !event.rule.is_movable())
+                .count(),
+            12
+        );
+        assert_eq!(
+            orthodox
+                .events
+                .iter()
+                .filter(|event| event.rule.is_movable())
+                .count(),
+            12
+        );
+
+        // Em 2026 a Páscoa ortodoxa é em 12 de abril (a ocidental é em 5 de abril).
+        let pascha = orthodox
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::OrthodoxEaster { offset_days: 0 })
+            .unwrap();
+        assert_eq!(
+            pascha.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 4, 12)
+        );
+        let ascension = orthodox
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::OrthodoxEaster { offset_days: 39 })
+            .unwrap();
+        assert_eq!(
+            ascension.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 5, 21)
+        );
+
+        let tr = Language::PtBr.tr();
+        let dir = std::env::temp_dir().join(format!("rc-cal-orthodox-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("orthodox.json");
+        export_events(&path, &orthodox.events, Some("Ortodoxo")).unwrap();
+        let imported = import_calendar_file(&path, tr).unwrap();
+        assert_eq!(imported.events.len(), 24);
+        assert!(imported.events.iter().any(|event| event.rule
+            == CalendarRule::OrthodoxEaster { offset_days: 0 }
+            && event.source.as_deref() == Some(ORTHODOX_PACK)));
+        assert!(imported.events.iter().any(|event| event.rule
+            == CalendarRule::JulianAnnual { month: 12, day: 25 }
+            && event.source.as_deref() == Some(ORTHODOX_PACK)));
+        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn brazilian_pack_uses_its_own_images() {
         let packs = builtin_packs(Language::PtBr);
         let western = &packs[0];
@@ -1742,6 +2199,10 @@ mod tests {
         assert_eq!(added_catholic, 17);
         assert!(pack_active(&events, CATHOLIC_PACK));
         assert_eq!(remove_pack(&mut events, CATHOLIC_PACK), 17);
+        let added_orthodox = activate_pack(&mut events, &packs[5], now);
+        assert_eq!(added_orthodox, 24);
+        assert!(pack_active(&events, ORTHODOX_PACK));
+        assert_eq!(remove_pack(&mut events, ORTHODOX_PACK), 24);
         assert!(events.is_empty());
     }
 
@@ -1764,12 +2225,14 @@ mod tests {
                 {"title": "Easter", "easter_offset": 0, "time": "10:00"},
                 {"title": "Ramadan", "hijri_month": 9, "hijri_day": 1},
                 {"title": "Dragon Boat", "chinese_month": 5, "chinese_day": 5},
-                {"title": "Qingming", "solar_term": "qingming"}
+                {"title": "Qingming", "solar_term": "qingming"},
+                {"title": "Orthodox Pascha", "orthodox_easter_offset": 0},
+                {"title": "Orthodox Christmas", "julian_month": 12, "julian_day": 25}
             ]
         }"#;
         let parsed = parse_calendar_text(json, tr).unwrap();
         assert_eq!(parsed.name.as_deref(), Some("My calendar"));
-        assert_eq!(parsed.events.len(), 6);
+        assert_eq!(parsed.events.len(), 8);
         assert_eq!(
             parsed.events[0].rule,
             CalendarRule::Annual { month: 12, day: 25 }
@@ -1797,6 +2260,14 @@ mod tests {
         );
         assert_eq!(parsed.events[5].rule, CalendarRule::Qingming);
         assert_eq!(parsed.events[5].source.as_deref(), Some(IMPORTED_SOURCE));
+        assert_eq!(
+            parsed.events[6].rule,
+            CalendarRule::OrthodoxEaster { offset_days: 0 }
+        );
+        assert_eq!(
+            parsed.events[7].rule,
+            CalendarRule::JulianAnnual { month: 12, day: 25 }
+        );
     }
 
     #[test]

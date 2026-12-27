@@ -159,7 +159,9 @@ enum EditorTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EventDateMode {
     Fixed,
+    JulianFixed,
     Easter,
+    OrthodoxEaster,
     NthWeekday,
     Hijri,
     ChineseLunar,
@@ -262,8 +264,32 @@ impl EventEditorState {
                 chinese_default_month,
                 chinese_default_day,
             ),
+            CalendarRule::JulianAnnual { month, day } => (
+                EventDateMode::JulianFixed,
+                month,
+                day,
+                0,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
             CalendarRule::Easter { offset_days } => (
                 EventDateMode::Easter,
+                fallback_date.month(),
+                fallback_date.day(),
+                offset_days,
+                fallback_weekday,
+                fallback_nth,
+                hijri_default_month,
+                hijri_default_day,
+                chinese_default_month,
+                chinese_default_day,
+            ),
+            CalendarRule::OrthodoxEaster { offset_days } => (
+                EventDateMode::OrthodoxEaster,
                 fallback_date.month(),
                 fallback_date.day(),
                 offset_days,
@@ -362,7 +388,18 @@ impl EventEditorState {
                     day: self.day.clamp(1, max_day),
                 }
             }
+            EventDateMode::JulianFixed => {
+                let month = self.month.clamp(1, 12);
+                let max_day = days_in_month(2024, month);
+                CalendarRule::JulianAnnual {
+                    month,
+                    day: self.day.clamp(1, max_day),
+                }
+            }
             EventDateMode::Easter => CalendarRule::Easter {
+                offset_days: self.easter_offset.clamp(-366, 366),
+            },
+            EventDateMode::OrthodoxEaster => CalendarRule::OrthodoxEaster {
                 offset_days: self.easter_offset.clamp(-366, 366),
             },
             EventDateMode::NthWeekday => CalendarRule::NthWeekday {
@@ -7493,7 +7530,12 @@ impl RemindersApp {
                             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                             for (mode, label) in [
                                 (EventDateMode::Fixed, tr.event_date_mode_fixed),
+                                (EventDateMode::JulianFixed, tr.event_date_mode_julian),
                                 (EventDateMode::Easter, tr.event_date_mode_easter),
+                                (
+                                    EventDateMode::OrthodoxEaster,
+                                    tr.event_date_mode_orthodox_easter,
+                                ),
                                 (EventDateMode::NthWeekday, tr.event_date_mode_weekday),
                                 (EventDateMode::Hijri, tr.event_date_mode_hijri),
                                 (EventDateMode::ChineseLunar, tr.event_date_mode_chinese),
@@ -7508,7 +7550,7 @@ impl RemindersApp {
                         });
                         ui.add_space(8.0);
                         match editor.date_mode {
-                            EventDateMode::Fixed => {
+                            EventDateMode::Fixed | EventDateMode::JulianFixed => {
                                 ui.scope(|ui| {
                                     ui.spacing_mut().interact_size.y = 38.0;
                                     ui.horizontal(|ui| {
@@ -7566,32 +7608,39 @@ impl RemindersApp {
                                     });
                                 });
                             }
-                            EventDateMode::Easter => {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                                    for (offset, label) in [
-                                        (0, tr.event_easter_preset_easter),
-                                        (-2, tr.event_easter_preset_good_friday),
-                                        (-47, tr.event_easter_preset_carnival),
-                                    ] {
-                                        if widgets::selectable_chip(
-                                            ui,
-                                            label,
-                                            editor.easter_offset == offset,
-                                        )
-                                        .clicked()
-                                        {
-                                            editor.easter_offset = offset;
+                            EventDateMode::Easter | EventDateMode::OrthodoxEaster => {
+                                let is_orthodox = editor.date_mode == EventDateMode::OrthodoxEaster;
+                                if !is_orthodox {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                        for (offset, label) in [
+                                            (0, tr.event_easter_preset_easter),
+                                            (-2, tr.event_easter_preset_good_friday),
+                                            (-47, tr.event_easter_preset_carnival),
+                                        ] {
+                                            if widgets::selectable_chip(
+                                                ui,
+                                                label,
+                                                editor.easter_offset == offset,
+                                            )
+                                            .clicked()
+                                            {
+                                                editor.easter_offset = offset;
+                                            }
                                         }
-                                    }
-                                });
-                                ui.add_space(8.0);
+                                    });
+                                    ui.add_space(8.0);
+                                }
                                 let before = editor.easter_offset < 0;
                                 let mut days = editor.easter_offset.unsigned_abs().min(366);
                                 ui.label(
-                                    RichText::new(tr.event_easter_days_label)
-                                        .font(theme::regular(12.5))
-                                        .color(theme::p().muted),
+                                    RichText::new(if is_orthodox {
+                                        tr.event_orthodox_easter_days_label
+                                    } else {
+                                        tr.event_easter_days_label
+                                    })
+                                    .font(theme::regular(12.5))
+                                    .color(theme::p().muted),
                                 );
                                 ui.add_space(4.0);
                                 ui.horizontal_wrapped(|ui| {
@@ -7854,7 +7903,10 @@ impl RemindersApp {
                                         .font(theme::medium(12.0))
                                         .color(theme::p().accent_hover),
                                 );
-                                if editor.date_mode != EventDateMode::Fixed {
+                                if !matches!(
+                                    editor.date_mode,
+                                    EventDateMode::Fixed | EventDateMode::JulianFixed
+                                ) {
                                     widgets::chip(
                                         ui,
                                         tr.event_movable_badge,
@@ -7871,6 +7923,8 @@ impl RemindersApp {
                                 EventDateMode::Hijri => tr.event_hijri_note,
                                 EventDateMode::ChineseLunar => tr.event_chinese_note,
                                 EventDateMode::Qingming => tr.event_qingming_note,
+                                EventDateMode::JulianFixed => tr.event_julian_note,
+                                EventDateMode::OrthodoxEaster => tr.event_orthodox_easter_note,
                                 _ => tr.event_movable_desc,
                             };
                             ui.add(

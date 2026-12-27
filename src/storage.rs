@@ -384,12 +384,12 @@ pub fn sanitize_calendar_events(events: &mut [CalendarEvent], tr: &Tr) {
         e.hour = e.hour.min(23);
         e.minute = e.minute.min(59);
         match &mut e.rule {
-            CalendarRule::Annual { month, day } => {
+            CalendarRule::Annual { month, day } | CalendarRule::JulianAnnual { month, day } => {
                 *month = (*month).clamp(1, 12);
                 let max_day = days_in_month(2024, *month);
                 *day = (*day).clamp(1, max_day);
             }
-            CalendarRule::Easter { offset_days } => {
+            CalendarRule::Easter { offset_days } | CalendarRule::OrthodoxEaster { offset_days } => {
                 *offset_days = (*offset_days).clamp(-366, 366);
             }
             CalendarRule::NthWeekday {
@@ -1078,6 +1078,53 @@ mod tests {
             CalendarRule::ChineseLunar { month: 12, day: 30 }
         );
         assert_eq!(events[1].rule, CalendarRule::Qingming);
+    }
+
+    #[test]
+    fn calendar_event_sanitization_clamps_orthodox_rules() {
+        let mut events = vec![
+            CalendarEvent {
+                id: uuid::Uuid::new_v4(),
+                title: "Natal Ortodoxo".into(),
+                description: String::new(),
+                rule: CalendarRule::JulianAnnual { month: 13, day: 40 },
+                hour: 9,
+                minute: 0,
+                image: None,
+                sound: None,
+                sound_custom: None,
+                sound_custom_data: None,
+                last_fired_year: None,
+                last_fired_on: None,
+                source: Some("orthodox".into()),
+                created_at: Utc::now(),
+            },
+            CalendarEvent {
+                id: uuid::Uuid::new_v4(),
+                title: "Páscoa Ortodoxa".into(),
+                description: String::new(),
+                rule: CalendarRule::OrthodoxEaster { offset_days: 999 },
+                hour: 9,
+                minute: 0,
+                image: None,
+                sound: None,
+                sound_custom: None,
+                sound_custom_data: None,
+                last_fired_year: None,
+                last_fired_on: None,
+                source: Some("orthodox".into()),
+                created_at: Utc::now(),
+            },
+        ];
+        sanitize_calendar_events(&mut events, Language::En.tr());
+        assert_eq!(
+            events[0].rule,
+            CalendarRule::JulianAnnual { month: 12, day: 31 }
+        );
+        assert_eq!(
+            events[1].rule,
+            CalendarRule::OrthodoxEaster { offset_days: 366 }
+        );
     }
 
     #[test]
