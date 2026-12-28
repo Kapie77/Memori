@@ -10521,7 +10521,7 @@ impl RemindersApp {
             self.begin_import(scope);
         }
         if open_repo {
-            let _ = open_external("https://github.com/Kapie77/Reminders-Check");
+            let _ = open_external("https://github.com/Kapie77/Memori");
         }
     }
 

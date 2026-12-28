@@ -33,11 +33,19 @@ const MAX_CALENDAR_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_IMAGE_FILE_BYTES: u64 = 15 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION: u32 = 900;
 
-const IMG_NEWYEAR: &[u8] = include_bytes!("../assets/calendar/newyear.png");
-const IMG_VALENTINE: &[u8] = include_bytes!("../assets/calendar/valentine.png");
-const IMG_EASTER: &[u8] = include_bytes!("../assets/calendar/easter.png");
+const IMG_VALENTINE: &[u8] = include_bytes!("../assets/calendar/valentines-day.png");
+const IMG_EASTER: &[u8] = include_bytes!("../assets/calendar/easter-sunday.png");
 const IMG_HALLOWEEN: &[u8] = include_bytes!("../assets/calendar/halloween.png");
-const IMG_CHRISTMAS: &[u8] = include_bytes!("../assets/calendar/christmas.png");
+const IMG_CATHOLIC_MARY: &[u8] = include_bytes!("../assets/calendar/mary-mother-of-god.png");
+const IMG_CATHOLIC_EPIPHANY: &[u8] = include_bytes!("../assets/calendar/epiphany-of-the-lord.png");
+const IMG_CATHOLIC_ASH_WEDNESDAY: &[u8] = include_bytes!("../assets/calendar/ash-wednesday.png");
+const IMG_CATHOLIC_PALM_SUNDAY: &[u8] = include_bytes!("../assets/calendar/palm-sunday.png");
+const IMG_CATHOLIC_HOLY_THURSDAY: &[u8] = include_bytes!("../assets/calendar/holy-thursday.png");
+const IMG_CATHOLIC_GOOD_FRIDAY: &[u8] = include_bytes!("../assets/calendar/good-friday.png");
+const IMG_CATHOLIC_DIVINE_MERCY: &[u8] =
+    include_bytes!("../assets/calendar/divine-mercy-sunday.png");
+const IMG_CATHOLIC_ASCENSION: &[u8] =
+    include_bytes!("../assets/calendar/ascension-of-the-lord.png");
 const IMG_APARECIDA: &[u8] = include_bytes!("../assets/calendar/aparecida.png");
 const IMG_FINADOS: &[u8] = include_bytes!("../assets/calendar/finados.png");
 const IMG_REPUBLIC: &[u8] = include_bytes!("../assets/calendar/republic.png");
@@ -143,7 +151,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             0,
             0,
-            Some(png_data_url(IMG_NEWYEAR)),
+            Some(png_data_url(IMG_BR_NEWYEAR)),
             src_western.clone(),
             now,
         ),
@@ -186,7 +194,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            Some(png_data_url(IMG_CHRISTMAS)),
+            Some(png_data_url(IMG_BR_CHRISTMAS)),
             src_western.clone(),
             now,
         ),
@@ -534,7 +542,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_MARY)),
             src_catholic.clone(),
             now,
         ),
@@ -545,7 +553,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             6,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_EPIPHANY)),
             src_catholic.clone(),
             now,
         ),
@@ -555,7 +563,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -46,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_ASH_WEDNESDAY)),
             src_catholic.clone(),
             now,
         ),
@@ -565,7 +573,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -7,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_PALM_SUNDAY)),
             src_catholic.clone(),
             now,
         ),
@@ -575,7 +583,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -3,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_HOLY_THURSDAY)),
             src_catholic.clone(),
             now,
         ),
@@ -585,7 +593,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -2,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_GOOD_FRIDAY)),
             src_catholic.clone(),
             now,
         ),
@@ -595,7 +603,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             0,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_EASTER)),
             src_catholic.clone(),
             now,
         ),
@@ -605,7 +613,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             7,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_DIVINE_MERCY)),
             src_catholic.clone(),
             now,
         ),
@@ -615,7 +623,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             42,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_ASCENSION)),
             src_catholic.clone(),
             now,
         ),
@@ -678,7 +686,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             2,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_FINADOS)),
             src_catholic.clone(),
             now,
         ),
@@ -700,7 +708,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_BR_CHRISTMAS)),
             src_catholic.clone(),
             now,
         ),
@@ -1977,9 +1985,34 @@ mod tests {
         assert_eq!(catholic.id, CATHOLIC_PACK);
         assert_eq!(catholic.name, "Calendário Litúrgico Católico");
         assert_eq!(catholic.events.len(), 17);
-        assert!(catholic.events.iter().all(|event| event.image.is_none()
-            && event.source.as_deref() == Some(CATHOLIC_PACK)
-            && (event.hour, event.minute) == (9, 0)));
+        assert!(catholic
+            .events
+            .iter()
+            .all(|event| event.source.as_deref() == Some(CATHOLIC_PACK)
+                && (event.hour, event.minute) == (9, 0)));
+        assert_eq!(
+            catholic
+                .events
+                .iter()
+                .filter(|event| event.image.is_some())
+                .count(),
+            11
+        );
+        for rule in [
+            CalendarRule::Easter { offset_days: 49 },
+            CalendarRule::Easter { offset_days: 56 },
+            CalendarRule::Easter { offset_days: 60 },
+            CalendarRule::Annual { month: 8, day: 15 },
+            CalendarRule::Annual { month: 11, day: 1 },
+            CalendarRule::Annual { month: 12, day: 8 },
+        ] {
+            let event = catholic
+                .events
+                .iter()
+                .find(|event| event.rule == rule)
+                .unwrap();
+            assert!(event.image.is_none());
+        }
 
         let expected = [
             (CalendarRule::Annual { month: 1, day: 1 }, (2027, 1, 1)),
@@ -2060,10 +2093,24 @@ mod tests {
         export_events(&path, &catholic.events, Some("Católico")).unwrap();
         let imported = import_calendar_file(&path, tr).unwrap();
         assert_eq!(imported.events.len(), 17);
-        assert!(imported.events.iter().any(|event| event.rule
-            == CalendarRule::Easter { offset_days: 42 }
-            && event.source.as_deref() == Some(CATHOLIC_PACK)));
-        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        let imported_ascension = imported
+            .events
+            .iter()
+            .find(|event| event.rule == CalendarRule::Easter { offset_days: 42 })
+            .unwrap();
+        assert_eq!(imported_ascension.source.as_deref(), Some(CATHOLIC_PACK));
+        assert_eq!(
+            decode_data_url(imported_ascension.image.as_deref().unwrap()).unwrap(),
+            IMG_CATHOLIC_ASCENSION
+        );
+        assert_eq!(
+            imported
+                .events
+                .iter()
+                .filter(|event| event.image.is_some())
+                .count(),
+            11
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -2392,6 +2439,7 @@ mod tests {
         let packs = builtin_packs(Language::PtBr);
         let western = &packs[0];
         let brazil = &packs[1];
+        let catholic = &packs[4];
 
         let image_bytes = |pack: &CalendarPack, rule: CalendarRule| {
             let event = pack.events.iter().find(|e| e.rule == rule).unwrap();
@@ -2402,10 +2450,19 @@ mod tests {
         let easter = CalendarRule::Easter { offset_days: 0 };
         let christmas = CalendarRule::Annual { month: 12, day: 25 };
 
-        // O calendário Ocidental mantém as artes originais.
-        assert_eq!(image_bytes(western, newyear), IMG_NEWYEAR);
+        // O calendário Ocidental foi atualizado e compartilha as artes novas
+        // das datas que coincidem com outros calendários.
+        assert_eq!(image_bytes(western, newyear), IMG_BR_NEWYEAR);
+        assert_eq!(
+            image_bytes(western, CalendarRule::Annual { month: 2, day: 14 }),
+            IMG_VALENTINE
+        );
         assert_eq!(image_bytes(western, easter), IMG_EASTER);
-        assert_eq!(image_bytes(western, christmas), IMG_CHRISTMAS);
+        assert_eq!(
+            image_bytes(western, CalendarRule::Annual { month: 10, day: 31 }),
+            IMG_HALLOWEEN
+        );
+        assert_eq!(image_bytes(western, christmas), IMG_BR_CHRISTMAS);
 
         // O calendário brasileiro usa as novas artes próprias.
         assert_eq!(image_bytes(brazil, newyear), IMG_BR_NEWYEAR);
@@ -2444,10 +2501,56 @@ mod tests {
         );
         assert_eq!(image_bytes(brazil, christmas), IMG_BR_CHRISTMAS);
 
-        // Todas as datas do calendário brasileiro têm arte própria em 400x240.
+        // O calendário católico usa as novas artes e reaproveita as imagens
+        // das datas iguais (Finados e Natal).
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 1, day: 1 }),
+            IMG_CATHOLIC_MARY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 1, day: 6 }),
+            IMG_CATHOLIC_EPIPHANY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: -46 }),
+            IMG_CATHOLIC_ASH_WEDNESDAY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: -7 }),
+            IMG_CATHOLIC_PALM_SUNDAY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: -3 }),
+            IMG_CATHOLIC_HOLY_THURSDAY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: -2 }),
+            IMG_CATHOLIC_GOOD_FRIDAY
+        );
+        assert_eq!(image_bytes(catholic, easter), IMG_EASTER);
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: 7 }),
+            IMG_CATHOLIC_DIVINE_MERCY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: 42 }),
+            IMG_CATHOLIC_ASCENSION
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 11, day: 2 }),
+            IMG_FINADOS
+        );
+        assert_eq!(image_bytes(catholic, christmas), IMG_BR_CHRISTMAS);
+
+        // Todas as artes embutidas estão padronizadas em 400x240.
+        for pack in [western, brazil, catholic] {
+            for event in pack.events.iter().filter(|event| event.image.is_some()) {
+                let image = decode_image(event.image.as_deref().unwrap()).unwrap();
+                assert_eq!(image.resolution(), [400, 240]);
+            }
+        }
         for event in &brazil.events {
-            let image = decode_image(event.image.as_deref().unwrap()).unwrap();
-            assert_eq!(image.resolution(), [400, 240]);
+            assert!(event.image.is_some());
         }
     }
 
@@ -2499,7 +2602,7 @@ mod tests {
 
     #[test]
     fn image_data_url_roundtrip() {
-        let url = png_data_url(IMG_CHRISTMAS);
+        let url = png_data_url(IMG_EASTER);
         assert!(url.starts_with("data:image/png;base64,"));
         let image = decode_image(&url).expect("decode image");
         assert_eq!(image.resolution(), [400, 240]);
