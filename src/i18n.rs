@@ -2637,6 +2637,7 @@ Márcalo como hecho cuando lo resuelvas."
             Some("chinese") => Some(self.builtin_chinese_name.to_string()),
             Some("catholic") => Some(self.builtin_catholic_name.to_string()),
             Some("orthodox") => Some(self.builtin_orthodox_name.to_string()),
+            Some("us") => Some(self.builtin_us_name.to_string()),
             Some("import") => Some(self.event_source_imported.to_string()),
             Some(other) if !other.is_empty() => Some(other.to_string()),
             _ => None,
@@ -2816,9 +2817,9 @@ define_tr! {
     section_language: "LANGUAGE", "IDIOMA", "IDIOMA", "ЯЗЫК", "语言", "لغة";
     language_title: "Interface language", "Idioma da interface", "Idioma de la interfaz", "Язык интерфейса", "界面语言", "لغة الواجهة";
     language_desc: "Changes the app, tray menu, notifications and dialogs right away.", "Muda o app, o menu da bandeja, as notificações e os diálogos na hora.", "Cambia la app, el menú de la bandeja, las notificaciones y los diálogos al instante.", "Сразу меняет приложение, меню в трее, уведомления и диалоги.", "立即更改应用程序、托盘菜单、通知和对话框。", "يغير التطبيق وقائمة الدرج والإشعارات ومربعات الحوار على الفور.";
-    language_en: "English", "English", "English", "Английский", "英语", "إنجليزي";
-    language_pt: "Português (Brasil)", "Português (Brasil)", "Português (Brasil)", "Португальский (Бразилия)", "葡萄牙语（巴西）", "البرتغالية (البرازيل)";
-    language_es: "Español", "Español", "Español", "Испанский", "西班牙语", "الإسبانية";
+    language_en: "English", "English", "English", "English", "English", "English";
+    language_pt: "Português (Brasil)", "Português (Brasil)", "Português (Brasil)", "Português (Brasil)", "Português (Brasil)", "Português (Brasil)";
+    language_es: "Español", "Español", "Español", "Español", "Español", "Español";
     language_ru: "Русский", "Русский", "Русский", "Русский", "Русский", "Русский";
     language_zh: "简体中文", "简体中文", "简体中文", "简体中文", "简体中文", "简体中文";
     language_ar: "العربية", "العربية", "العربية", "العربية", "العربية", "العربية";
@@ -3059,6 +3060,8 @@ define_tr! {
     builtin_catholic_desc: "Catholic liturgical calendar with fixed solemnities and movable feasts calculated from Easter: Ash Wednesday, Holy Week, Easter, Divine Mercy Sunday, Ascension, Pentecost, Trinity Sunday and Corpus Christi.", "Calendário litúrgico católico com solenidades fixas e festas móveis calculadas a partir da Páscoa: Quarta-feira de Cinzas, Semana Santa, Páscoa, Domingo da Divina Misericórdia, Ascensão, Pentecostes, Santíssima Trindade e Corpus Christi.", "Calendario litúrgico católico con solemnidades fijas y fiestas móviles calculadas a partir de la Pascua: Miércoles de Ceniza, Semana Santa, Pascua, Domingo de la Divina Misericordia, Ascensión, Pentecostés, Santísima Trinidad y Corpus Christi.", "Католический литургический календарь с фиксированными торжествами и переносными праздниками, отсчитываемыми от Пасхи: Пепельная среда, Страстная неделя, Пасха, Воскресенье Божьего Милосердия, Вознесение, Пятидесятница, Троицкое воскресенье и Тело Христово.", "天主教礼拜日历有固定的庄严仪式和可移动的节日，从复活节开始计算：圣灰星期三、圣周、复活节、神圣慈悲星期日、升天节、五旬节、三一星期日和基督圣体节。", "التقويم الليتورجي الكاثوليكي بأعياد ثابتة وأعياد متحركة محسوبة من عيد الفصح: أربعاء الرماد، أسبوع الآلام، عيد الفصح، أحد الرحمة الإلهية، الصعود، عيد العنصرة، أحد الثالوث وجسد الرب.";
     builtin_orthodox_name: "Orthodox Church Calendar", "Calendário da Igreja Ortodoxa", "Calendario de la Iglesia Ortodoxa", "Православный церковный календарь", "东正教日历", "تقويم الكنيسة الأرثوذكسية";
     builtin_orthodox_desc: "Orthodox Christian liturgical calendar. Fixed feasts follow the Julian (Old) calendar and are shown with their Gregorian equivalent dates (for example, Christmas on January 7). Movable feasts are calculated from Orthodox Easter (Pascha), which follows the Julian computus.", "Calendário litúrgico cristão ortodoxo. As festas fixas seguem o calendário juliano (antigo) e são exibidas nas datas equivalentes do calendário gregoriano (por exemplo, o Natal em 7 de janeiro). As festas móveis são calculadas a partir da Páscoa ortodoxa, que segue o computus juliano.", "Calendario litúrgico cristiano ortodoxo. Las fiestas fijas siguen el calendario juliano (antiguo) y se muestran en sus fechas equivalentes del calendario gregoriano (por ejemplo, la Navidad el 7 de enero). Las fiestas móviles se calculan a partir de la Pascua ortodoxa, que sigue el cómputo juliano.", "Православный богослужебный календарь. Фиксированные праздники соответствуют юлианскому (старому) календарю и показаны с соответствующими датами по григорианскому календарю (например, Рождество 7 января). Передвижные праздники отсчитываются от православной Пасхи (Pascha), которая следует за юлианским исчислением.", "东正教基督教礼拜日历。固定节日遵循儒略历（旧），并显示相应的公历相应日期（例如 1 月 7 日的圣诞节）。可移动的节日是根据东正教复活节（Pascha）计算的，遵循朱利安计算法。", "التقويم الليتورجي المسيحي الأرثوذكسي. الأعياد الثابتة تتبع التقويم اليولياني (القديم) وتظهر مع تواريخها الغريغورية المكافئة (على سبيل المثال، عيد الميلاد في 7 يناير). يتم حساب الأعياد المنقولة من عيد الفصح الأرثوذكسي (الفصح)، الذي يتبع الحساب اليولياني.";
+    builtin_us_name: "US Federal Holidays", "Feriados Federais dos EUA", "Días Festivos Federales de EE. UU.", "Федеральные праздники США", "美国联邦节假日", "العطلات الفيدرالية الأمريكية";
+    builtin_us_desc: "United States federal holidays: New Year's Day, Martin Luther King Jr. Day, Presidents' Day, Memorial Day, Juneteenth, Independence Day, Labor Day, Columbus Day, Veterans Day, Thanksgiving and Christmas. Text-only.", "Feriados federais dos Estados Unidos: Ano Novo, Dia de Martin Luther King Jr., Dia dos Presidentes, Memorial Day, Juneteenth, Dia da Independência, Dia do Trabalho, Dia de Colombo, Dia dos Veteranos, Ação de Graças e Natal. Somente texto.", "Días festivos federales de Estados Unidos: Año Nuevo, Día de Martin Luther King Jr., Día de los Presidentes, Memorial Day, Juneteenth, Día de la Independencia, Día del Trabajo, Día de la Raza, Día de los Veteranos, Acción de Gracias y Navidad. Solo texto.", "Федеральные праздники США: Новый год, День Мартина Лютера Кинга-младшего, День президентов, День поминовения, Джунтинс, День независимости, День труда, День Колумба, День ветеранов, День благодарения и Рождество. Только текст.", "美国联邦节假日：元旦、马丁·路德·金纪念日、总统日、阵亡将士纪念日、六月节、独立日、劳动节、哥伦布日、退伍军人节、感恩节和圣诞节。仅文字。", "العطلات الفيدرالية في الولايات المتحدة: رأس السنة، يوم مارتن لوثر كينغ جونيور، يوم الرؤساء، يوم الذكرى، جونتينث، يوم الاستقلال، عيد العمال، يوم كولومبوس، يوم المحاربين القدامى، عيد الشكر وعيد الميلاد. نص فقط.";
     import_url_label: "Calendar address (JSON or ICS)", "Endereço do calendário (JSON ou ICS)", "Dirección del calendario (JSON o ICS)", "Адрес календаря (JSON или ICS)", "日历地址（JSON 或 ICS）", "عنوان التقويم (JSON أو ICS)";
     import_url_hint: "https://example.com/calendar.ics", "https://exemplo.com/calendario.ics", "https://ejemplo.com/calendario.ics", "https://example.com/calendar.ics", "https://example.com/calendar.ics", "https://example.com/calendar.ics";
     import_url_button: "Import from URL", "Importar da internet", "Importar desde URL", "Импортировать из URL-адреса", "从 URL 导入", "استيراد من URL";
@@ -3209,6 +3212,28 @@ define_tr! {
     pack_orthodox_entry_theotokos_desc: "Fixed feast in the Julian calendar (November 21). Gregorian date: December 4; in 2027: December 4.", "Festa fixa no calendário juliano (21 de novembro). Data gregoriana: 4 de dezembro; em 2027: 4 de dezembro.", "Fiesta fija en el calendario juliano (21 de noviembre). Fecha gregoriana: 4 de diciembre; en 2027: 4 de diciembre.", "Исправлен праздник по юлианскому календарю (21 ноября). Григорианская дата: 4 декабря; в 2027 году: 4 декабря.", "固定的儒略历节日（11 月 21 日）。公历日期：12月4日； 2027 年：12 月 4 日。", "عيد ثابت في التقويم اليولياني (21 نوفمبر). التاريخ الميلادي: 4 ديسمبر؛ في عام 2027: 4 ديسمبر.";
     pack_orthodox_christmas_title: "Nativity of Christ (Christmas)", "Natividade de Cristo (Natal)", "Natividad de Cristo (Navidad)", "Рождество Христово (Рождество)", "基督诞生（圣诞节）", "ميلاد المسيح (عيد الميلاد)";
     pack_orthodox_christmas_desc: "Fixed feast in the Julian calendar (December 25). Gregorian date: January 7; in 2027: January 7.", "Festa fixa no calendário juliano (25 de dezembro). Data gregoriana: 7 de janeiro; em 2027: 7 de janeiro.", "Fiesta fija en el calendario juliano (25 de diciembre). Fecha gregoriana: 7 de enero; en 2027: 7 de enero.", "Исправлен праздник по юлианскому календарю (25 декабря). Григорианская дата: 7 января; в 2027 году: 7 января.", "固定的儒略历节日（12 月 25 日）。公历日期：1月7日； 2027 年：1 月 7 日。", "العيد الثابت في التقويم اليولياني (25 ديسمبر). التاريخ الميلادي: 7 يناير؛ في عام 2027: 7 يناير.";
+    pack_us_newyear_title: "New Year's Day", "Ano Novo", "Año Nuevo", "Новый год", "元旦", "يوم رأس السنة";
+    pack_us_newyear_desc: "Federal holiday on January 1.", "Feriado federal em 1º de janeiro.", "Día festivo federal el 1 de enero.", "Федеральный праздник 1 января.", "1 月 1 日的联邦假日。", "عطلة فيدرالية في 1 يناير.";
+    pack_us_mlk_title: "Martin Luther King Jr. Day", "Dia de Martin Luther King Jr.", "Día de Martin Luther King Jr.", "День Мартина Лютера Кинга-младшего", "马丁·路德·金纪念日", "يوم مارتن لوثر كينغ جونيور";
+    pack_us_mlk_desc: "Federal holiday on the third Monday of January.", "Feriado federal na terceira segunda-feira de janeiro.", "Día festivo federal el tercer lunes de enero.", "Федеральный праздник в третий понедельник января.", "1 月第三个星期一的联邦假日。", "عطلة فيدرالية في يوم الاثنين الثالث من يناير.";
+    pack_us_presidents_title: "Presidents' Day (Washington's Birthday)", "Dia dos Presidentes (Aniversário de Washington)", "Día de los Presidentes (Cumpleaños de Washington)", "День президентов (день рождения Вашингтона)", "总统日（华盛顿诞辰）", "يوم الرؤساء (عيد ميلاد واشنطن)";
+    pack_us_presidents_desc: "Federal holiday on the third Monday of February, honoring George Washington.", "Feriado federal na terceira segunda-feira de fevereiro, em homenagem a George Washington.", "Día festivo federal el tercer lunes de febrero, en honor a George Washington.", "Федеральный праздник в третий понедельник февраля в честь Джорджа Вашингтона.", "2 月第三个星期一，纪念乔治·华盛顿的联邦假日。", "عطلة فيدرالية في يوم الاثنين الثالث من فبراير تكريماً لجورج واشنطن.";
+    pack_us_memorial_title: "Memorial Day", "Memorial Day", "Memorial Day", "День поминовения", "阵亡将士纪念日", "يوم الذكرى";
+    pack_us_memorial_desc: "Federal holiday on the last Monday of May, honoring fallen U.S. military personnel.", "Feriado federal na última segunda-feira de maio, em homenagem aos militares norte-americanos mortos em serviço.", "Día festivo federal el último lunes de mayo, en honor a los militares estadounidenses caídos.", "Федеральный праздник в последний понедельник мая в память о погибших военнослужащих США.", "5 月最后一个星期一，纪念阵亡美国军人的联邦假日。", "عطلة فيدرالية في يوم الاثنين الأخير من مايو تكريماً للعسكريين الأمريكيين الذين سقطوا.";
+    pack_us_juneteenth_title: "Juneteenth National Independence Day", "Juneteenth (Dia Nacional da Independência)", "Juneteenth (Día Nacional de la Independencia)", "Джунтинс (Национальный день независимости)", "六月节（国家独立日）", "جونتينث (يوم الاستقلال الوطني)";
+    pack_us_juneteenth_desc: "Federal holiday on June 19, commemorating the end of slavery in the United States.", "Feriado federal em 19 de junho, em memória do fim da escravidão nos Estados Unidos.", "Día festivo federal el 19 de junio, en conmemoración del fin de la esclavitud en Estados Unidos.", "Федеральный праздник 19 июня в память об отмене рабства в США.", "6 月 19 日的联邦假日，纪念美国废除奴隶制。", "عطلة فيدرالية في 19 يونيو إحياءً لذكرى إنهاء العبودية في الولايات المتحدة.";
+    pack_us_independence_title: "Independence Day", "Dia da Independência", "Día de la Independencia", "День независимости", "独立日", "يوم الاستقلال";
+    pack_us_independence_desc: "Federal holiday on July 4.", "Feriado federal em 4 de julho.", "Día festivo federal el 4 de julio.", "Федеральный праздник 4 июля.", "7 月 4 日的联邦假日。", "عطلة فيدرالية في 4 يوليو.";
+    pack_us_labor_title: "Labor Day", "Dia do Trabalho", "Día del Trabajo", "День труда", "劳动节", "عيد العمال";
+    pack_us_labor_desc: "Federal holiday on the first Monday of September.", "Feriado federal na primeira segunda-feira de setembro.", "Día festivo federal el primer lunes de septiembre.", "Федеральный праздник в первый понедельник сентября.", "9 月第一个星期一的联邦假日。", "عطلة فيدرالية في يوم الاثنين الأول من سبتمبر.";
+    pack_us_columbus_title: "Columbus Day", "Dia de Colombo", "Día de la Raza", "День Колумба", "哥伦布日", "يوم كولومبوس";
+    pack_us_columbus_desc: "Federal holiday on the second Monday of October.", "Feriado federal na segunda segunda-feira de outubro.", "Día festivo federal el segundo lunes de octubre.", "Федеральный праздник во второй понедельник октября.", "10 月第二个星期一的联邦假日。", "عطلة فيدرالية في يوم الاثنين الثاني من أكتوبر.";
+    pack_us_veterans_title: "Veterans Day", "Dia dos Veteranos", "Día de los Veteranos", "День ветеранов", "退伍军人节", "يوم المحاربين القدامى";
+    pack_us_veterans_desc: "Federal holiday on November 11, honoring U.S. military veterans.", "Feriado federal em 11 de novembro, em homenagem aos veteranos militares dos Estados Unidos.", "Día festivo federal el 11 de noviembre, en honor a los veteranos militares de Estados Unidos.", "Федеральный праздник 11 ноября в честь ветеранов вооружённых сил США.", "11 月 11 日，向美国退伍军人致敬的联邦假日。", "عطلة فيدرالية في 11 نوفمبر تكريماً للمحاربين القدامى الأمريكيين.";
+    pack_us_thanksgiving_title: "Thanksgiving Day", "Dia de Ação de Graças", "Día de Acción de Gracias", "День благодарения", "感恩节", "عيد الشكر";
+    pack_us_thanksgiving_desc: "Federal holiday on the fourth Thursday of November.", "Feriado federal na quarta quinta-feira de novembro.", "Día festivo federal el cuarto jueves de noviembre.", "Федеральный праздник в четвёртый четверг ноября.", "11 月第四个星期四的联邦假日。", "عطلة فيدرالية في يوم الخميس الرابع من نوفمبر.";
+    pack_us_christmas_title: "Christmas Day", "Natal", "Navidad", "Рождество", "圣诞节", "عيد الميلاد";
+    pack_us_christmas_desc: "Federal holiday on December 25.", "Feriado federal em 25 de dezembro.", "Día festivo federal el 25 de diciembre.", "Федеральный праздник 25 декабря.", "12 月 25 日的联邦假日。", "عطلة فيدرالية في 25 ديسمبر.";
     pack_orthodox_forgiveness_title: "Forgiveness Sunday (Cheesefare Sunday)", "Domingo do Perdão", "Domingo del Perdón", "Прощеное воскресенье (Сырное воскресенье)", "宽恕周日（奶酪周日）", "يوم الغفران (أحد الجبن)";
     pack_orthodox_forgiveness_desc: "Movable feast calculated from Orthodox Easter: 49 days before Pascha. In 2027: March 14.", "Festa móvel calculada a partir da Páscoa ortodoxa: 49 dias antes da Páscoa. Em 2027: 14 de março.", "Fiesta móvil calculada a partir de la Pascua ortodoxa: 49 días antes de la Pascua. En 2027: 14 de marzo.", "Передвижной праздник отсчитывается от православной Пасхи: за 49 дней до Пасхи. В 2027 году: 14 марта.", "移动节日从东正教复活节计算：逾越节前 49 天。 2027 年：3 月 14 日。", "العيد المنقول المحسوب من عيد الفصح الأرثوذكسي: 49 يومًا قبل الفصح. في عام 2027: 14 مارس.";
     pack_orthodox_clean_monday_title: "Clean Monday (Start of Great Lent)", "Segunda-feira Limpa (Início da Grande Quaresma)", "Lunes Limpio (Inicio de la Gran Cuaresma)", "Чистый понедельник (начало Великого поста)", "清洁星期一（大斋节开始）", "الاثنين النظيف (بداية الصوم الكبير)";
@@ -3336,6 +3361,23 @@ mod tests {
         assert_eq!(json, "\"pt_br\"");
         let back: Language = serde_json::from_str("\"es\"").unwrap();
         assert_eq!(back, Language::Es);
+    }
+
+    #[test]
+    fn language_names_stay_native_in_every_language() {
+        for language in Language::ALL {
+            let tr = language.tr();
+            assert_eq!(tr.language_en, "English");
+            assert_eq!(tr.language_pt, "Português (Brasil)");
+            assert_eq!(tr.language_es, "Español");
+            assert_eq!(tr.language_ru, "Русский");
+            assert_eq!(tr.language_zh, "简体中文");
+            assert_eq!(tr.language_ar, "العربية");
+        }
+        assert_eq!(
+            Language::Ru.tr().event_source(Some("us")),
+            Some("Федеральные праздники США".to_string())
+        );
     }
 
     #[test]

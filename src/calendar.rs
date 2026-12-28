@@ -24,6 +24,7 @@ pub const ISLAMIC_PACK: &str = "islamic";
 pub const CHINESE_PACK: &str = "chinese";
 pub const CATHOLIC_PACK: &str = "catholic";
 pub const ORTHODOX_PACK: &str = "orthodox";
+pub const US_PACK: &str = "us";
 pub const IMPORTED_SOURCE: &str = "import";
 
 pub const MAX_IMPORT_EVENTS: usize = 2000;
@@ -132,6 +133,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
     let src_chinese = Some(CHINESE_PACK.to_string());
     let src_catholic = Some(CATHOLIC_PACK.to_string());
     let src_orthodox = Some(ORTHODOX_PACK.to_string());
+    let src_us = Some(US_PACK.to_string());
 
     let western = vec![
         CalendarEvent::new_annual(
@@ -959,6 +961,136 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
         ),
     ];
 
+    let us = vec![
+        CalendarEvent::new_annual(
+            tr.pack_us_newyear_title,
+            tr.pack_us_newyear_desc,
+            1,
+            1,
+            0,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_mlk_title,
+            tr.pack_us_mlk_desc,
+            1,
+            0,
+            3,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_presidents_title,
+            tr.pack_us_presidents_desc,
+            2,
+            0,
+            3,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_memorial_title,
+            tr.pack_us_memorial_desc,
+            5,
+            0,
+            -1,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_us_juneteenth_title,
+            tr.pack_us_juneteenth_desc,
+            6,
+            19,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_us_independence_title,
+            tr.pack_us_independence_desc,
+            7,
+            4,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_labor_title,
+            tr.pack_us_labor_desc,
+            9,
+            0,
+            1,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_columbus_title,
+            tr.pack_us_columbus_desc,
+            10,
+            0,
+            2,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_us_veterans_title,
+            tr.pack_us_veterans_desc,
+            11,
+            11,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::with_nth_weekday(
+            tr.pack_us_thanksgiving_title,
+            tr.pack_us_thanksgiving_desc,
+            11,
+            3,
+            4,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+        CalendarEvent::new_annual(
+            tr.pack_us_christmas_title,
+            tr.pack_us_christmas_desc,
+            12,
+            25,
+            9,
+            0,
+            None,
+            src_us.clone(),
+            now,
+        ),
+    ];
+
     vec![
         CalendarPack {
             id: WESTERN_PACK,
@@ -995,6 +1127,12 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             name: tr.builtin_orthodox_name,
             description: tr.builtin_orthodox_desc,
             events: orthodox,
+        },
+        CalendarPack {
+            id: US_PACK,
+            name: tr.builtin_us_name,
+            description: tr.builtin_us_desc,
+            events: us,
         },
     ]
 }
@@ -1617,19 +1755,21 @@ mod tests {
     fn easter_and_builtin_packs() {
         let packs_en = builtin_packs(Language::En);
         let packs_pt = builtin_packs(Language::PtBr);
-        assert_eq!(packs_en.len(), 6);
+        assert_eq!(packs_en.len(), 7);
         assert_eq!(packs_en[0].id, WESTERN_PACK);
         assert_eq!(packs_en[1].id, BRAZIL_PACK);
         assert_eq!(packs_en[2].id, ISLAMIC_PACK);
         assert_eq!(packs_en[3].id, CHINESE_PACK);
         assert_eq!(packs_en[4].id, CATHOLIC_PACK);
         assert_eq!(packs_en[5].id, ORTHODOX_PACK);
+        assert_eq!(packs_en[6].id, US_PACK);
         assert_eq!(packs_en[0].events.len(), 5);
         assert_eq!(packs_en[1].events.len(), 11);
         assert_eq!(packs_en[2].events.len(), 10);
         assert_eq!(packs_en[3].events.len(), 9);
         assert_eq!(packs_en[4].events.len(), 17);
         assert_eq!(packs_en[5].events.len(), 24);
+        assert_eq!(packs_en[6].events.len(), 11);
         assert_eq!(packs_pt[1].name, "Feriados Brasileiros");
         assert_ne!(packs_en[0].name, packs_pt[0].name);
 
@@ -2103,6 +2243,151 @@ mod tests {
     }
 
     #[test]
+    fn us_pack_dates_and_export_roundtrip() {
+        let packs = builtin_packs(Language::PtBr);
+        let us = &packs[6];
+        assert_eq!(us.id, US_PACK);
+        assert_eq!(us.name, "Feriados Federais dos EUA");
+        assert_eq!(us.events.len(), 11);
+        assert!(us.events.iter().all(|event| event.image.is_none()
+            && event.source.as_deref() == Some(US_PACK)
+            && (event.hour, event.minute)
+                == (if matches!(event.rule, CalendarRule::Annual { month: 1, day: 1 }) {
+                    (0, 0)
+                } else {
+                    (9, 0)
+                })));
+
+        let expected = [
+            (CalendarRule::Annual { month: 1, day: 1 }, (2027, 1, 1)),
+            (
+                CalendarRule::NthWeekday {
+                    month: 1,
+                    weekday: 0,
+                    nth: 3,
+                },
+                (2027, 1, 18),
+            ),
+            (
+                CalendarRule::NthWeekday {
+                    month: 2,
+                    weekday: 0,
+                    nth: 3,
+                },
+                (2027, 2, 15),
+            ),
+            (
+                CalendarRule::NthWeekday {
+                    month: 5,
+                    weekday: 0,
+                    nth: -1,
+                },
+                (2027, 5, 31),
+            ),
+            (CalendarRule::Annual { month: 6, day: 19 }, (2027, 6, 19)),
+            (CalendarRule::Annual { month: 7, day: 4 }, (2027, 7, 4)),
+            (
+                CalendarRule::NthWeekday {
+                    month: 9,
+                    weekday: 0,
+                    nth: 1,
+                },
+                (2027, 9, 6),
+            ),
+            (
+                CalendarRule::NthWeekday {
+                    month: 10,
+                    weekday: 0,
+                    nth: 2,
+                },
+                (2027, 10, 11),
+            ),
+            (CalendarRule::Annual { month: 11, day: 11 }, (2027, 11, 11)),
+            (
+                CalendarRule::NthWeekday {
+                    month: 11,
+                    weekday: 3,
+                    nth: 4,
+                },
+                (2027, 11, 25),
+            ),
+            (CalendarRule::Annual { month: 12, day: 25 }, (2027, 12, 25)),
+        ];
+        let jan1 = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        for (rule, (year, month, day)) in expected {
+            let event = us.events.iter().find(|event| event.rule == rule).unwrap();
+            let date = chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap();
+            assert_eq!(event.date_in_year(year), Some(date));
+            assert_eq!(event.next_occurrence(jan1), Some(date));
+            assert!(event.occurs_on(date));
+        }
+        assert_eq!(
+            us.events
+                .iter()
+                .filter(|event| !event.rule.is_movable())
+                .count(),
+            5
+        );
+        assert_eq!(
+            us.events
+                .iter()
+                .filter(|event| event.rule.is_movable())
+                .count(),
+            6
+        );
+        // Datas móveis acompanham o calendário em outros anos.
+        let memorial = us
+            .events
+            .iter()
+            .find(|event| {
+                event.rule
+                    == CalendarRule::NthWeekday {
+                        month: 5,
+                        weekday: 0,
+                        nth: -1,
+                    }
+            })
+            .unwrap();
+        assert_eq!(
+            memorial.date_in_year(2026),
+            chrono::NaiveDate::from_ymd_opt(2026, 5, 25)
+        );
+        let thanksgiving = us
+            .events
+            .iter()
+            .find(|event| {
+                event.rule
+                    == CalendarRule::NthWeekday {
+                        month: 11,
+                        weekday: 3,
+                        nth: 4,
+                    }
+            })
+            .unwrap();
+        assert_eq!(
+            thanksgiving.date_in_year(2025),
+            chrono::NaiveDate::from_ymd_opt(2025, 11, 27)
+        );
+
+        let tr = Language::PtBr.tr();
+        let dir = std::env::temp_dir().join(format!("rc-cal-us-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("us.json");
+        export_events(&path, &us.events, Some("EUA")).unwrap();
+        let imported = import_calendar_file(&path, tr).unwrap();
+        assert_eq!(imported.events.len(), 11);
+        assert!(imported.events.iter().any(|event| event.rule
+            == CalendarRule::NthWeekday {
+                month: 11,
+                weekday: 3,
+                nth: 4,
+            }
+            && event.source.as_deref() == Some(US_PACK)));
+        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn brazilian_pack_uses_its_own_images() {
         let packs = builtin_packs(Language::PtBr);
         let western = &packs[0];
@@ -2204,6 +2489,11 @@ mod tests {
         assert_eq!(added_orthodox, 24);
         assert!(pack_active(&events, ORTHODOX_PACK));
         assert_eq!(remove_pack(&mut events, ORTHODOX_PACK), 24);
+        assert!(events.is_empty());
+        let added_us = activate_pack(&mut events, &packs[6], now);
+        assert_eq!(added_us, 11);
+        assert!(pack_active(&events, US_PACK));
+        assert_eq!(remove_pack(&mut events, US_PACK), 11);
         assert!(events.is_empty());
     }
 

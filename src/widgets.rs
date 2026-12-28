@@ -292,6 +292,27 @@ pub fn icon_button(ui: &mut Ui, glyph: &str, kind: ButtonKind, size: f32) -> Res
     button_core(ui, glyph, None, kind, size, size * 0.46, false, size, true)
 }
 
+/// Botão quadrado de ícone com estado habilitado explícito.
+pub fn icon_button_enabled(
+    ui: &mut Ui,
+    glyph: &str,
+    kind: ButtonKind,
+    size: f32,
+    enabled: bool,
+) -> Response {
+    button_core(
+        ui,
+        glyph,
+        None,
+        kind,
+        size,
+        size * 0.52,
+        false,
+        size,
+        enabled,
+    )
+}
+
 /// Botão de ações com três pontos verticais desenhados diretamente, evitando
 /// glifos de fonte que ficam desalinhados ou cortados.
 pub fn three_dots_button(ui: &mut Ui, kind: ButtonKind, size: f32) -> Response {

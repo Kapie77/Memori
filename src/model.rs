@@ -824,6 +824,42 @@ impl CalendarEvent {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_nth_weekday(
+        title: impl Into<String>,
+        description: impl Into<String>,
+        month: u32,
+        weekday: u32,
+        nth: i32,
+        hour: u32,
+        minute: u32,
+        image: Option<String>,
+        source: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        let nth = if nth == 0 { 1 } else { nth.clamp(-1, 5) };
+        Self {
+            id: Uuid::new_v4(),
+            title: title.into().trim().to_string(),
+            description: description.into().trim().to_string(),
+            rule: CalendarRule::NthWeekday {
+                month: month.clamp(1, 12),
+                weekday: weekday.min(6),
+                nth,
+            },
+            hour: hour.min(23),
+            minute: minute.min(59),
+            image,
+            sound: None,
+            sound_custom: None,
+            sound_custom_data: None,
+            last_fired_year: None,
+            last_fired_on: None,
+            source,
+            created_at: now,
+        }
+    }
+
     /// Data do evento em um determinado ano (se a regra for válida).
     pub fn date_in_year(&self, year: i32) -> Option<NaiveDate> {
         self.rule.date_in_year(year)

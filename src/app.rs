@@ -9940,12 +9940,28 @@ impl RemindersApp {
                                     modal_label(ui, tr.notification_volume_title);
                                     ui.add_space(4.0);
                                     ui.horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing.x = 10.0;
+                                        ui.spacing_mut().item_spacing.x = 8.0;
+                                        let control_size = 26.0;
                                         let value_width = 46.0;
-                                        let slider_width =
-                                            (ui.available_width() - value_width - 10.0).max(100.0);
+                                        let gaps = 8.0 * 3.0;
+                                        let slider_width = (ui.available_width()
+                                            - control_size * 2.0
+                                            - value_width
+                                            - gaps)
+                                            .max(80.0);
+                                        let volume_down = widgets::icon_button_enabled(
+                                            ui,
+                                            "−",
+                                            ButtonKind::Secondary,
+                                            control_size,
+                                            notification_sounds.volume > 0,
+                                        );
+                                        if volume_down.clicked() {
+                                            notification_sounds.volume =
+                                                notification_sounds.volume.saturating_sub(5);
+                                        }
                                         ui.allocate_ui_with_layout(
-                                            vec2(slider_width, 26.0),
+                                            vec2(slider_width, control_size),
                                             Layout::left_to_right(Align::Center),
                                             |ui| {
                                                 ui.set_width(slider_width);
@@ -9955,6 +9971,17 @@ impl RemindersApp {
                                                 );
                                             },
                                         );
+                                        let volume_up = widgets::icon_button_enabled(
+                                            ui,
+                                            "+",
+                                            ButtonKind::Secondary,
+                                            control_size,
+                                            notification_sounds.volume < 100,
+                                        );
+                                        if volume_up.clicked() {
+                                            notification_sounds.volume =
+                                                (notification_sounds.volume + 5).min(100);
+                                        }
                                         ui.with_layout(
                                             Layout::right_to_left(Align::Center),
                                             |ui| {
