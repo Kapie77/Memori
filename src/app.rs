@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, Local, NaiveDate, Utc};
 use eframe::Frame;
+use egui::text::{LayoutJob, TextFormat};
 use egui::{
     pos2, vec2, Align, Align2, Color32, Context, Id, Key, Label, Layout, Margin, Order, Rect,
     RichText, ScrollArea, Sense, Shadow, Stroke, TextureHandle, Ui, Vec2, ViewportCommand,
@@ -3049,6 +3050,11 @@ impl eframe::App for RemindersApp {
                     self.show_window(ctx);
                     self.view = View::Reminders;
                     self.open_new_editor();
+                }
+                TrayCommand::NewEvent => {
+                    self.show_window(ctx);
+                    self.view = View::Calendar;
+                    self.open_new_event_editor(self.selected_date);
                 }
                 TrayCommand::Quit => {
                     self.allow_close = true;
@@ -8465,12 +8471,9 @@ impl RemindersApp {
             return;
         };
         let tr = self.tr();
-        let (icon, title, body) = match setting {
-            StartupSetting::Autostart => {
-                ("🚀", tr.autostart_disable_title, tr.autostart_disable_body)
-            }
+        let (title, body) = match setting {
+            StartupSetting::Autostart => (tr.autostart_disable_title, tr.autostart_disable_body),
             StartupSetting::CloseToTray => (
-                "🖥",
                 tr.close_to_tray_disable_title,
                 tr.close_to_tray_disable_body,
             ),
@@ -8483,17 +8486,27 @@ impl RemindersApp {
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 430.0));
-                ui.label(
-                    RichText::new(icon)
-                        .font(theme::bold(28.0))
-                        .color(theme::p().warning),
+                let mut title_job = LayoutJob::default();
+                title_job.wrap.max_width = ui.available_width();
+                title_job.append(
+                    "⚠",
+                    0.0,
+                    TextFormat {
+                        font_id: theme::bold(19.0),
+                        color: theme::p().warning,
+                        ..Default::default()
+                    },
                 );
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new(title)
-                        .font(theme::bold(19.0))
-                        .color(theme::p().text),
+                title_job.append(
+                    &format!("  {title}"),
+                    0.0,
+                    TextFormat {
+                        font_id: theme::bold(19.0),
+                        color: theme::p().text,
+                        ..Default::default()
+                    },
                 );
+                ui.add(Label::new(title_job).wrap());
                 ui.add_space(6.0);
                 ui.add(
                     Label::new(
@@ -9622,11 +9635,33 @@ impl RemindersApp {
                                                 Language::En => tr.language_en,
                                                 Language::PtBr => tr.language_pt,
                                                 Language::Es => tr.language_es,
+                                                Language::Ru => tr.language_ru,
+                                                Language::Zh => tr.language_zh,
+                                                Language::Ar => tr.language_ar,
                                             };
                                             (*language, label)
                                         })
                                         .collect();
-                                    if widgets::segmented(ui, &options, &mut language) {
+                                    let current_label = options
+                                        .iter()
+                                        .find(|(value, _)| *value == language)
+                                        .map(|(_, label)| *label)
+                                        .unwrap_or(tr.language_en);
+                                    let previous_language = language;
+                                    egui::ComboBox::from_id_salt("settings-language")
+                                        .width(240.0)
+                                        .height(280.0)
+                                        .selected_text(
+                                            RichText::new(current_label)
+                                                .font(theme::medium(13.0))
+                                                .color(theme::p().text),
+                                        )
+                                        .show_ui(ui, |ui| {
+                                            for (value, label) in &options {
+                                                ui.selectable_value(&mut language, *value, *label);
+                                            }
+                                        });
+                                    if language != previous_language {
                                         new_language = Some(language);
                                     }
                                 });

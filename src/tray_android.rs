@@ -11,6 +11,7 @@ use crate::i18n::Tr;
 pub enum TrayCommand {
     Open,
     New,
+    NewEvent,
     Quit,
 }
 

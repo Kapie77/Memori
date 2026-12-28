@@ -351,6 +351,21 @@ pub fn setup(ctx: &Context, mode: ThemeMode) {
             .font_data
             .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
     }
+    for (name, bytes) in [
+        (
+            "noto-arabic",
+            include_bytes!("../assets/fonts/NotoSansArabic.ttf").as_slice(),
+        ),
+        (
+            "noto-sc",
+            include_bytes!("../assets/fonts/NotoSansSC.ttf").as_slice(),
+        ),
+    ] {
+        fonts
+            .font_data
+            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+    }
+    let script_fallbacks = ["noto-arabic".to_owned(), "noto-sc".to_owned()];
 
     let fallback: Vec<String> = fonts
         .families
@@ -365,6 +380,7 @@ pub fn setup(ctx: &Context, mode: ThemeMode) {
             "inter-semibold".to_owned(),
             "inter-bold".to_owned(),
         ];
+        chain.extend(script_fallbacks.iter().cloned());
         chain.extend(fallback.iter().cloned());
         *proportional = chain;
     }
@@ -375,10 +391,15 @@ pub fn setup(ctx: &Context, mode: ThemeMode) {
         ("inter-bold", "inter-bold"),
     ] {
         let mut chain = vec![name.to_owned(), "inter-regular".to_owned()];
+        chain.extend(script_fallbacks.iter().cloned());
         chain.extend(fallback.iter().cloned());
         fonts
             .families
             .insert(FontFamily::Name(family.into()), chain);
+    }
+
+    if let Some(monospace) = fonts.families.get_mut(&FontFamily::Monospace) {
+        monospace.extend(script_fallbacks.iter().cloned());
     }
 
     ctx.set_fonts(fonts);

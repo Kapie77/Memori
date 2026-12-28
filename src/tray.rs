@@ -22,6 +22,7 @@ const BADGE_TEXT: [u8; 4] = [0xFF, 0xFF, 0xFF, 0xFF];
 pub enum TrayCommand {
     Open,
     New,
+    NewEvent,
     Quit,
 }
 
@@ -80,6 +81,7 @@ pub fn setup(ctx: &Context, icon_png: &[u8], tr: &Tr) -> Option<TrayHandle> {
         let command = match event.id.0.as_str() {
             "tray-open" => Some(TrayCommand::Open),
             "tray-new" => Some(TrayCommand::New),
+            "tray-new-event" => Some(TrayCommand::NewEvent),
             "tray-quit" => Some(TrayCommand::Quit),
             _ => None,
         };
@@ -91,12 +93,14 @@ pub fn setup(ctx: &Context, icon_png: &[u8], tr: &Tr) -> Option<TrayHandle> {
 
     let open_item = MenuItem::with_id("tray-open", tr.tray_open, true, None);
     let new_item = MenuItem::with_id("tray-new", tr.tray_new, true, None);
+    let new_event_item = MenuItem::with_id("tray-new-event", tr.tray_new_event, true, None);
     let separator = PredefinedMenuItem::separator();
     let quit_item = MenuItem::with_id("tray-quit", tr.tray_quit, true, None);
 
     let menu = Menu::new();
     menu.append(&open_item).ok()?;
     menu.append(&new_item).ok()?;
+    menu.append(&new_event_item).ok()?;
     menu.append(&separator).ok()?;
     menu.append(&quit_item).ok()?;
 

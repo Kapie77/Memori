@@ -8,7 +8,7 @@ Ele também inclui uma área de **Calendário** separada, com eventos anuais: an
 
 E uma tela de **Jogos Grátis** que verifica Epic Games, Steam, GOG e outras lojas em busca de jogos grátis, acesso antecipado e sorteios de chaves — e avisa você quando uma nova oferta aparece.
 
-Aplicativo desktop nativo em Rust, leve, com temas escuro (inspirado no launcher da Epic Games) e claro, inglês como idioma padrão (além de português e espanhol) e dados 100% locais.
+Aplicativo desktop nativo em Rust, leve, com temas escuro (inspirado no launcher da Epic Games) e claro, inglês como idioma padrão (além de português, espanhol, russo, chinês simplificado e árabe) e dados 100% locais.
 
 > **Sobre a renomeação:** o Memori antes se chamava Reminders Check. Para manter seus dados e notificações funcionando, a pasta de dados e o protocolo de notificação `reminders-check://` mantêm os nomes originais, backups antigos continuam sendo importados e o item de inicialização automática é migrado automaticamente.
 
@@ -18,11 +18,11 @@ Aplicativo desktop nativo em Rust, leve, com temas escuro (inspirado no launcher
 
 - **Formatos de data e hora do calendário**: em **Configurações → Calendário** (ou na aba **Todos**), escolha a ordem da data (Automático, Mês/Dia/Ano, Dia/Mês/Ano ou Ano/Mês/Dia) e o formato da hora (Automático, 12 horas `1 PM` ou 24 horas `13:00`), com uma prévia ao vivo.
 - **Calendário anual (tela inicial)**: grade mensal totalmente separada dos lembretes. Os eventos se repetem todo ano no mês e dia deles, no horário programado, e abrem um popup com título, descrição e imagem opcional. Ao mudar o ano, uma transição suave de deslizamento/desaparecimento destaca o novo ano. Eventos baseados na Páscoa acompanham a data móvel automaticamente, e 29 de fevereiro cai em 28 de fevereiro em anos não bissextos.
-- **Calendários prontos**: ative com um clique o **Calendário Ocidental** (Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal) ou os **Feriados do Brasil** (feriados nacionais, incluindo Páscoa e Natal). Cada um traz títulos, descrições e ilustrações no idioma escolhido; ao ativar um segundo pacote, feriados que já estão no seu calendário são ignorados.
+- **Calendários prontos**: ative com um clique um dos seis pacotes: **Calendário Ocidental** (Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal), **Feriados Brasileiros** (feriados nacionais incluindo Carnaval, Paixão de Cristo, Páscoa, Tiradentes, Dia do Trabalho, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República e Natal), **Calendário Islâmico (Hijri)** (Ramadã, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid e mais), **Feriados Chineses** (Ano Novo Chinês, Qingming, Barco-Dragão, Meio-Outono, Dia Nacional, Duplo Nove e mais, incluindo as folgas oficiais de 2027), **Calendário Litúrgico Católico** (solenidades fixas e festas móveis calculadas a partir da Páscoa) e **Calendário da Igreja Ortodoxa** (festas fixas no calendário juliano com as datas gregorianas equivalentes e festas móveis calculadas a partir da Páscoa ortodoxa). O **Calendário Ocidental** e os **Feriados Brasileiros** trazem títulos, descrições e ilustrações no idioma escolhido (incluindo novas ilustrações para Carnaval e Dia do Trabalho); os demais pacotes são somente texto, inclusive o calendário ortodoxo. Ao ativar outro pacote, feriados que já estão no seu calendário são ignorados.
 - **Aba Eventos**: gerencie seus próprios eventos do calendário em uma aba dedicada **Calendário → Eventos**, separada dos pacotes de calendário e da importação/exportação. Cada evento abre um popup todo ano na data e horário programados.
 - **Importar e exportar calendários**: em **Calendário → Calendários**, importe eventos de um arquivo local **JSON** ou **ICS** ou de uma **URL** da internet, escolhendo mesclar apenas os novos ou substituir todos os eventos. Exporte todos os seus eventos em um arquivo JSON de calendário.
 - **Alertas de jogos grátis (opcional)**: ative **Alertas de jogos grátis** para saber de jogos grátis, acesso antecipado e sorteios de chaves da **Epic Games**, **Steam**, **GOG** e outras lojas. A tela explica que Jogos Grátis é um recurso online que precisa de internet para consultar as fontes e carregar as imagens. As ofertas são verificadas automaticamente em um intervalo configurável (padrão de 15 minutos, de 5 a 1440 minutos) em segundo plano e podem ser atualizadas manualmente. A lista mostra imagens de capa, com **Em breve** primeiro e **Ofertas ativas** depois. Os cartões **Em breve** usam um estilo tingido e mais apagado, com um botão **Em breve** desativado em vez de **Resgatar**, e os cartões ativos têm um selo **GRÁTIS** verde sólido (também exibido no popup de alerta). Você pode filtrar por plataforma (PC, console ou celular) e escolher quais lojas incluir; os filtros valem tanto para a lista exibida quanto para os alertas. Cada nova oferta ativa alerta uma vez pelo popup do app, notificação nativa e pelos canais remotos ativados (Telegram/Discord). A primeira verificação após ativar registra as ofertas atuais em silêncio, para você não ser inundado com ofertas antigas.
-- **Ícones dos canais e explicações claras**: os cartões do Telegram e do Discord mostram seus ícones, e as Configurações explicam em inglês, português e espanhol por que o **WhatsApp** e o **Signal** não têm suporte.
+- **Ícones dos canais e explicações claras**: os cartões do Telegram e do Discord mostram seus ícones, e as Configurações explicam no idioma selecionado por que o **WhatsApp** e o **Signal** não têm suporte.
 - **Ícones de lojas e do projeto**: os chips das lojas em Jogos Grátis usam os logotipos da Epic Games, Steam, GOG e itch.io (com alternativa para outras lojas), e o botão **GitHub** em Configurações → Sobre abre a página do projeto.
 - **Lembretes recorrentes** com intervalo em dias, semanas, meses ou anos.
 - **Conferido reinicia o ciclo** a partir do momento do clique e mostra quando será o próximo aviso.
@@ -30,10 +30,10 @@ Aplicativo desktop nativo em Rust, leve, com temas escuro (inspirado no launcher
 - **Notificações nativas**: no Windows, um toast com os botões **Conferido** e **Abrir** — dá para marcar o lembrete como resolvido direto na notificação, sem abrir a janela.
 - **Notificações remotas**: receba os avisos de vencimento no celular ou em outro dispositivo pelo **Telegram** (Bot API) ou pelo **Discord** (webhook). As mensagens são enviadas automaticamente em segundo plano somente quando um lembrete dispara ou quando aparece uma nova oferta de jogo grátis (se os alertas de Jogos Grátis estiverem ativados), respeitando as repetições dos lembretes. Há instruções passo a passo de configuração dentro das Configurações.
 - **Temas escuro e claro**: escolha **Escuro** (padrão, inspirado no launcher da Epic Games) ou **Claro** nas Configurações. A mudança é aplicada na hora e fica salva com as suas configurações.
-- **Idiomas**: o inglês é o idioma padrão da interface; você pode mudar para **Português (Brasil)** ou **Español** a qualquer momento nas Configurações. O app, o menu da bandeja, as notificações, os diálogos, os toasts, os nomes dos calendários e os formatos de data mudam na hora.
+- **Idiomas**: o inglês é o idioma padrão da interface; você pode mudar para **Português (Brasil)**, **Español**, **Русский**, **简体中文** ou **العربية** a qualquer momento nas Configurações. O app, o menu da bandeja, as notificações, os diálogos, os toasts, os nomes dos calendários e os formatos de data/hora mudam na hora. Russo, chinês e árabe usam os formatos de data e regras de plural corretos; os caracteres em árabe e chinês são renderizados com as fontes Noto Sans Arabic e Noto Sans SC incluídas no app.
 - **Configurações em abas**: **Configurações** tem as abas **Todos**, **Calendário**, **Lembretes** e **Jogos grátis**. Cada aba mostra apenas as suas opções, enquanto **Todos** (o padrão) mostra tudo junto.
-- **Segundo plano e bandeja do sistema por padrão**: ao fechar a janela, o app continua rodando na bandeja para avisar dos lembretes e dos eventos do calendário. O menu da bandeja tem *Abrir*, *Novo lembrete* e *Sair*, e um clique esquerdo no ícone traz a janela de volta.
-- **Iniciar com o computador por padrão**: o app abre minimizado na bandeja junto com o sistema. A cada execução, o caminho do executável no item de inicialização automática é atualizado.
+- **Segundo plano e bandeja do sistema por padrão**: ao fechar a janela, o app continua rodando na bandeja para avisar dos lembretes e dos eventos do calendário. O menu da bandeja tem *Abrir*, *Novo lembrete*, *Novo evento do calendário* e *Sair*, e um clique esquerdo no ícone traz a janela de volta. Desativar o modo em segundo plano pede confirmação em um popup de aviso com um ícone de alerta amarelo.
+- **Iniciar com o computador por padrão**: o app abre minimizado na bandeja junto com o sistema. A cada execução, o caminho do executável no item de inicialização automática é atualizado. Desativar a inicialização automática também pede confirmação em um popup de aviso com um ícone de alerta amarelo.
 - **Instância única**: abrir o executável de novo traz a janela da instância que já está rodando; nunca ficam duas bandejas abertas.
 - **Backup em JSON**: exporte e importe seus lembretes **e eventos do calendário** para levar para outro computador ou recuperar depois de formatar. Na importação, escolha **mesclar** (adiciona só os itens novos, sem duplicar) ou **substituir**. Áudios próprios escolhidos para eventos do calendário e para os sons de notificação de lembrete/calendário são embutidos no backup (até 16 MB cada), então continuam funcionando mesmo se o arquivo original for movido ou o backup for restaurado em outro computador.
 - **Organização**: grupos recolhíveis **Calendário**, **Lembretes** e **Jogos Grátis** na barra lateral; busca, filtros *Todos / Vencidos / Ativos / Pausados*, pausar e retomar, editar, excluir com confirmação, link clicável, barra de progresso do ciclo e contagem regressiva.
@@ -88,10 +88,14 @@ Cada evento se repete **todo ano** no mês e dia dele, na hora e minuto programa
 
 | Calendário | Eventos |
 | --- | --- |
-| **Calendário Ocidental** | Ano Novo (1º de jan, 00:00), Dia de São Valentim (14 de fev, 09:00), Páscoa (móvel, 09:00), Halloween (31 de out, 09:00), Natal (25 de dez, 09:00) |
-| **Feriados do Brasil** | Ano Novo, Páscoa, Tiradentes (21 de abr), Independência (7 de set), Nossa Senhora Aparecida (12 de out), Finados (2 de nov), Proclamação da República (15 de nov), Natal |
+| **Calendário Ocidental** | Ano Novo (1º de jan, 00:00), Dia de São Valentim (14 de fev, 09:00), Páscoa (móvel, 09:00), Halloween (31 de out, 09:00), Natal (25 de dez, 09:00). Ilustração em todos os eventos. |
+| **Feriados Brasileiros** | Ano Novo (1º de jan, 00:00), Carnaval (móvel, 47 dias antes da Páscoa), Paixão de Cristo (móvel), Páscoa (móvel), Tiradentes (21 de abr), Dia do Trabalho (1º de mai), Independência (7 de set), Nossa Senhora Aparecida (12 de out), Finados (2 de nov), Proclamação da República (15 de nov), Natal (25 de dez) — todos às 09:00, exceto Ano Novo. Ilustração em todos os eventos. |
+| **Calendário Islâmico (Hijri)** | Calendário lunar Umm al-Qura: Isra e Miraj, Meio de Sha'ban, Início do Ramadã, Laylat al-Qadr, Eid al-Fitr, Dia de Arafah, Eid al-Adha, Ano Novo Islâmico, Ashura e Mawlid. As datas seguem o calendário Hijri e mudam de ano a ano. Somente texto. |
+| **Feriados Chineses** | Ano Novo (1º de janeiro), Véspera do Ano Novo Chinês, Ano Novo Chinês (Festival da Primavera), Festival Qingming, Dia do Trabalho, Festival do Barco-Dragão, Festival do Meio-Outono, Dia Nacional (Semana Dourada) e Festival Chongyang (Duplo Nove), incluindo as folgas oficiais de 2027. A maioria das datas segue o calendário lunissolar e muda todo ano. Somente texto. |
+| **Calendário Litúrgico Católico** | Solenidades fixas (Santa Maria Mãe de Deus, Epifania, Assunção, Todos os Santos, Finados, Imaculada Conceição, Natal) e festas móveis calculadas a partir da Páscoa (Quarta-feira de Cinzas, Domingo de Ramos, Quinta-feira Santa, Sexta-feira Santa, Páscoa, Domingo da Divina Misericórdia, Ascensão, Pentecostes, Santíssima Trindade, Corpus Christi). Somente texto. |
+| **Calendário da Igreja Ortodoxa** | 24 eventos: festas fixas no calendário juliano (antigo) exibidas nas datas gregorianas equivalentes (por exemplo, Natividade de Cristo em 7 de janeiro) e festas móveis calculadas a partir da Páscoa ortodoxa — Domingo do Perdão, Segunda-feira Limpa, Domingo da Ortodoxia, Domingo de Ramos, Quinta-feira Santa, Grande Sexta, Grande Sábado, Páscoa Ortodoxa, Domingo de São Tomé, Ascensão, Pentecostes e Domingo de Todos os Santos. Somente texto, sem imagens. |
 
-Na primeira execução da versão 1.3.0 (ou ao abrir dados antigos sem eventos de calendário), o Calendário Ocidental é ativado automaticamente. Cada pacote pode ser removido depois sem afetar os seus próprios eventos.
+Na primeira execução da versão 1.3.0 (ou ao abrir dados antigos sem eventos de calendário), o Calendário Ocidental é ativado automaticamente. Cada pacote pode ser removido depois sem afetar os seus próprios eventos. Se os Feriados Brasileiros já estiverem ativos, desative e ative novamente o pacote para carregar as novas ilustrações/atualizadas nos eventos existentes.
 
 ### Importar calendários
 
@@ -173,6 +177,9 @@ O inglês é o padrão. Abra **Configurações → Idioma da interface** para es
 - English
 - Português (Brasil)
 - Español
+- Русский
+- 简体中文
+- العربية
 
 A mudança é aplicada imediatamente em toda a interface, no menu da bandeja, nos toasts, nos botões das notificações do Windows e nos diálogos de arquivo. As datas e horas também seguem o idioma selecionado:
 
@@ -181,6 +188,9 @@ A mudança é aplicada imediatamente em toda a interface, no menu da bandeja, no
 | English | `Dec 17, 2026 at 2:30 PM` |
 | Português (Brasil) | `17/12/2026 às 14:30` |
 | Español | `17/12/2026 a las 14:30` |
+| Русский | `17.12.2026 в 14:30` |
+| 简体中文 | `2026年12月17日 14:30` |
+| العربية | `17/12/2026 الساعة 14:30` |
 
 Os formatos automáticos seguem o idioma acima. Você pode alterar a ordem da data e o formato de 12/24 horas em **Configurações → Calendário** (ou **Configurações → Todos → Calendário**), com uma prévia ao vivo.
 
@@ -190,7 +200,7 @@ O Memori pode enviar uma mensagem de alerta sempre que um lembrete dispara (o pr
 
 > **Observação:** as notificações remotas são apenas de alerta (mão única). Marcar o lembrete como conferido continua sendo feito no app ou na notificação do sistema. O WhatsApp e o Signal não têm suporte — veja [WhatsApp](#whatsapp-sem-suporte) e [Signal](#signal-sem-suporte) abaixo e os cartões de explicação dentro do app em **Configurações → Notificações remotas**.
 
-Cada cartão de notificação remota em **Configurações → Notificações remotas** tem o ícone do canal e um botão **Como configurar** que abre as mesmas instruções passo a passo abaixo, em inglês, português ou espanhol.
+Cada cartão de notificação remota em **Configurações → Notificações remotas** tem o ícone do canal e um botão **Como configurar** que abre as mesmas instruções passo a passo abaixo, no idioma selecionado.
 
 ### Telegram
 
@@ -234,7 +244,7 @@ O WhatsApp não oferece uma API gratuita e aberta para contas pessoais. Mensagen
 
 O Signal não tem uma API oficial de bots para enviar mensagens automáticas. A única forma de automatizar uma conta do Signal é hospedar por conta própria uma ponte como o `signal-cli`, vinculada a um número de telefone, o que exige um computador ou servidor ligado o tempo todo e manutenção constante. Por isso, o Memori não inclui o Signal.
 
-As duas explicações aparecem dentro das Configurações em inglês, português e espanhol, ao lado dos ícones do WhatsApp e do Signal.
+As duas explicações aparecem dentro das Configurações no idioma selecionado, ao lado dos ícones do WhatsApp e do Signal.
 
 ### Credenciais e privacidade
 
@@ -357,16 +367,16 @@ src/
   calendar.rs  calendário anual: pacotes prontos, imagens, importação JSON/ICS/URL, exportação
   freegames.rs jogos grátis: feeds GamerPower e Epic Games Store, capas, filtragem, deduplicação, alertas
   storage.rs   persistência local, exportação e importação de backups
-  i18n.rs      traduções (English, Português do Brasil, Español)
+  i18n.rs      traduções (English, Português do Brasil, Español, Русский, 简体中文, العربية)
   remote.rs    envio de notificações para Telegram e Discord
   notify.rs    notificações nativas por sistema operacional
   tray.rs      ícone e menu da bandeja do sistema
   instance.rs  instância única e ativação pelo protocolo reminders-check://
   autostart.rs início automático com o sistema
-  theme.rs     paletas (escura inspirada na Epic e clara), fontes (Inter) e estilo visual
+  theme.rs     paletas (escura inspirada na Epic e clara), fontes (Inter, Noto Sans Arabic, Noto Sans SC) e estilo visual
   widgets.rs   componentes de interface desenhados sob medida
 assets/
-  icon.png, icon.ico, fonts/ (Inter, licença SIL OFL em fonts/OFL.txt)
+  icon.png, icon.ico, fonts/ (Inter, Noto Sans Arabic e Noto Sans SC, licenças SIL OFL)
   channels/    ícones do WhatsApp, Signal, Telegram e Discord
   icons/       ícones das marcas GitHub, Epic Games, Steam, GOG e itch.io
   calendar/    ilustrações dos calendários prontos
@@ -380,7 +390,7 @@ build.rs       ícone e metadados do executável no Windows
 cargo test
 ```
 
-Os testes cobrem o cálculo de ciclos e meses (inclusive fim de mês), repetição de avisos até o limite, reset do ciclo ao conferir, serialização dos dados, gravação/leitura em disco, backup corrompido, exportação/importação (incluindo eventos do calendário), o protocolo de ativação, a internacionalização (datas, plurais, frases), os padrões das configurações, os envios/erros de Telegram e Discord (contra um servidor HTTP simulado local), o calendário (datas da Páscoa, anos bissextos, disparo anual, calendários prontos e remoção de duplicados, leitura de JSON/ICS, exportação/importação de calendário e imagens em data URL) e os jogos grátis (leitura do GamerPower e da Epic Games Store, filtragem, junção e remoção de duplicados, extração e preferência de imagens de capa, decodificação de miniaturas, comportamento de linha de base/alerta único, limpeza da lista de vistos e validação de URLs).
+Os testes cobrem o cálculo de ciclos e meses (inclusive fim de mês), repetição de avisos até o limite, reset do ciclo ao conferir, serialização dos dados, gravação/leitura em disco, backup corrompido, exportação/importação (incluindo eventos do calendário), o protocolo de ativação, a internacionalização nos seis idiomas (datas, plurais em russo/árabe, frases dinâmicas), os padrões das configurações, os envios/erros de Telegram e Discord (contra um servidor HTTP simulado local), o calendário (datas da Páscoa, anos bissextos, disparo anual, calendários prontos e remoção de duplicados, leitura de JSON/ICS, exportação/importação de calendário e imagens em data URL) e os jogos grátis (leitura do GamerPower e da Epic Games Store, filtragem, junção e remoção de duplicados, extração e preferência de imagens de capa, decodificação de miniaturas, comportamento de linha de base/alerta único, limpeza da lista de vistos e validação de URLs).
 
 ## Licença
 
@@ -388,7 +398,7 @@ Copyright (C) 2026 Kapie77.
 
 Este projeto é software livre distribuído sob a **GNU General Public License v3.0 ou posterior** (`GPL-3.0-or-later`). Veja [LICENSE](LICENSE) para o texto completo.
 
-A fonte [Inter](https://rsms.me/inter/), incluída em `assets/fonts/`, é licenciada sob a SIL Open Font License 1.1 (veja `assets/fonts/OFL.txt`).
+As fontes [Inter](https://rsms.me/inter/), [Noto Sans Arabic](https://fonts.google.com/noto/specimen/Noto+Sans+Arabic) e [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC), incluídas em `assets/fonts/`, são licenciadas sob a SIL Open Font License 1.1 (veja `assets/fonts/OFL.txt`, `assets/fonts/OFL-NotoSansArabic.txt` e `assets/fonts/OFL-NotoSansSC.txt`).
 
 ---
 

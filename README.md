@@ -8,7 +8,7 @@ It also includes a separate **Calendar** area with annual events: birthdays, hol
 
 And a **Free Games** screen that checks Epic Games, Steam, GOG, Lenovo Game Key Drops and other stores for free games, early access offers and key giveaways - and alerts you when a new offer appears.
 
-A lightweight native desktop app built with Rust, with dark (Epic Games–inspired) and light themes, English by default (plus Portuguese and Spanish), and your data kept 100% local.
+A lightweight native desktop app built with Rust, with dark (Epic Games–inspired) and light themes, English by default (plus Portuguese, Spanish, Russian, Simplified Chinese and Arabic), and your data kept 100% local.
 
 > **About the rename:** Memori was previously called Reminders Check. To keep your existing data and notifications working, the data folder and the `reminders-check://` notification protocol keep their original names, old backups still import, and the autostart entry is migrated automatically.
 
@@ -18,11 +18,11 @@ A lightweight native desktop app built with Rust, with dark (Epic Games–inspir
 
 - **Calendar date and time formats**: in **Settings → Calendar** (or the **All** tab), choose the date order (Automatic, Month/Day/Year, Day/Month/Year or Year/Month/Day) and the time format (Automatic, 12-hour `1 PM` or 24-hour `13:00`), with a live preview.
 - **Annual calendar (default screen)**: a month grid completely separate from reminders. Events repeat every year on their month and day at the scheduled time and open a popup with title, description and optional image. Changing the year plays a smooth slide/fade transition so the new year is easy to notice. Easter-based events follow the movable date automatically, and February 29 falls back to February 28 in non-leap years.
-- **Ready-made calendars**: activate **Western Calendar** (New Year, Valentine's Day, Easter, Halloween and Christmas) or **Brazil Holidays** (Brazilian national holidays, including Easter and Christmas) with one click. Each comes with localized titles, descriptions and illustrations; activating a second pack skips holidays that are already in your calendar.
+- **Ready-made calendars**: activate one of six packs with one click: **Western Calendar** (New Year, Valentine's Day, Easter, Halloween and Christmas), **Brazilian Holidays** (national holidays including Carnival, Good Friday, Easter, Tiradentes, Labor Day, Independence Day, Our Lady of Aparecida, All Souls' Day, Republic Day and Christmas), **Islamic Calendar (Hijri)** (Ramadan, Eid al-Fitr, Eid al-Adha, Ashura, Mawlid and more), **Chinese Holidays** (Spring Festival, Qingming, Dragon Boat, Mid-Autumn, National Day, Double Ninth and more, including 2027 official days off), **Catholic Liturgical Calendar** (fixed solemnities and movable feasts from Easter) and **Orthodox Church Calendar** (Julian fixed feasts with their Gregorian dates and movable feasts from Orthodox Easter). **Western Calendar** and **Brazilian Holidays** include localized titles, descriptions and illustrations (including new illustrations for Carnival and Labor Day); the other packs are text-only, including the Orthodox calendar. Activating another pack skips holidays that are already in your calendar.
 - **Events tab**: manage your own calendar events in a dedicated **Calendar → Events** tab, separate from calendar packs and import/export. Each event opens a popup every year on its date and time.
 - **Import and export calendars**: in **Calendar → Calendars**, import events from a local **JSON** or **ICS** file or from an internet **URL**, choosing to merge new events or replace all events. Export all your events as a JSON calendar file.
 - **Free Games alerts (optional)**: turn on **Free game alerts** to hear about free games, early access offers and key giveaways from **Epic Games**, **Steam**, **GOG**, **Lenovo Game Key Drops** and other stores. The screen explains that Free Games is an online feature that needs internet access to check the feeds and load images. Offers are checked automatically at a configurable interval (default 15 minutes, 5 to 1440 minutes) in the background and can be refreshed manually. The list shows cover images, with **Upcoming** first and **Active offers** after it. Upcoming cards use a tinted, dimmed style with a disabled **Coming soon** button instead of **Redeem**, and active cards have a solid green **FREE** badge (also shown in the alert popup). You can filter by platform (PC, console or mobile) and choose which stores to include; the filters apply both to the displayed list and to alerts. Each new active offer alerts once through the in-app popup, native notification and any enabled remote channels (Telegram/Discord). The first check after enabling records current offers silently, so you are not flooded with old offers.
-- **Channel icons and clear explanations**: Telegram and Discord cards show their icons, and Settings explains in English, Portuguese and Spanish why **WhatsApp** and **Signal** are not supported.
+- **Channel icons and clear explanations**: Telegram and Discord cards show their icons, and Settings explains in the selected language why **WhatsApp** and **Signal** are not supported.
 - **Store and project icons**: Free Games store chips use the Epic Games, Steam, GOG and itch.io logos (with a fallback for other stores), and the **GitHub** button in Settings → About opens the project page.
 - **Recurring reminders** with intervals in days, weeks, months or years.
 - **Done restarts the cycle** from the moment you click it and shows when the next alert will be.
@@ -31,10 +31,10 @@ A lightweight native desktop app built with Rust, with dark (Epic Games–inspir
 - **Combined notification popup**: when more than one reminder, calendar event or free game alert is pending, they are shown together in one popup. Each card has its own dismiss button, and the header has a close button that dismisses all of them at once.
 - **Remote notifications**: receive due alerts on your phone or another device through **Telegram** (Bot API) or **Discord** (webhook). Messages are sent automatically in the background only when a reminder fires or a new free game offer appears (if Free Games alerts are enabled), respecting the reminder repeat schedule. Step-by-step setup instructions are available right inside Settings.
 - **Dark and light themes**: choose **Dark** (default, inspired by the Epic Games Launcher) or **Light** in Settings. The change applies immediately and is saved with your settings.
-- **Languages**: English is the default interface language; you can switch to **Português (Brasil)** or **Español** in Settings at any time. The app, tray menu, notifications, dialogs, toasts, calendar names and date formats update immediately.
+- **Languages**: English is the default interface language; you can switch to **Português (Brasil)**, **Español**, **Русский**, **简体中文** or **العربية** in Settings at any time. The app, tray menu, notifications, dialogs, toasts, calendar names and date/time formats update immediately. Russian, Chinese and Arabic use the proper date formats and plural rules; Arabic and Chinese glyphs are rendered with the bundled Noto Sans Arabic and Noto Sans SC fonts.
 - **Tabbed settings**: **Settings** has **All**, **Calendar**, **Reminders** and **Free games** tabs. Each tab shows only its own options, while **All** (the default) shows everything together.
-- **Background and system tray by default**: when you close the window, the app stays running in the tray to alert you about reminders and calendar events. The tray menu has *Open*, *New reminder* and *Quit*, and left-clicking the icon brings the window back.
-- **Start with the computer by default**: the app launches minimized in the tray together with the system. On every launch, the autostart entry is re-synced with the current executable path.
+- **Background and system tray by default**: when you close the window, the app stays running in the tray to alert you about reminders and calendar events. The tray menu has *Open*, *New reminder*, *New calendar event* and *Quit*, and left-clicking the icon brings the window back. Turning off background mode asks for confirmation in a warning popup with a yellow warning icon.
+- **Start with the computer by default**: the app launches minimized in the tray together with the system. On every launch, the autostart entry is re-synced with the current executable path. Turning off automatic startup also asks for confirmation in a warning popup with a yellow warning icon.
 - **Single instance**: opening the executable again brings the window of the instance that is already running to the front; there are never two tray icons.
 - **JSON backup**: export and import your reminders **and calendar events** to move them to another computer or recover them after formatting. Hovering **Export backup** or **Import backup** (in Settings or in the sidebar menu) reveals the scope choices: everything (calendars and reminders), calendar only, or reminders only. When importing, choose **merge** (adds only new items, without duplicates) or **replace**. Custom audio files selected for calendar events and for reminder/calendar notification sounds are embedded in the backup (up to 16 MB each), so they keep working even if the original file is moved or the backup is restored on another computer.
 - **Organization**: collapsible **Calendar**, **Reminders** and **Free Games** sidebar groups; search, *All / Overdue / Active / Paused* filters, pause and resume, edit, delete with confirmation, clickable link, cycle progress bar and countdown.
@@ -89,10 +89,14 @@ Each event repeats **every year** on its month and day at the scheduled hour and
 
 | Calendar | Events |
 | --- | --- |
-| **Western Calendar** | New Year (Jan 1, 00:00), Valentine's Day (Feb 14, 09:00), Easter (movable, 09:00), Halloween (Oct 31, 09:00), Christmas (Dec 25, 09:00) |
-| **Brazil Holidays** | New Year, Easter, Tiradentes (Apr 21), Independence Day (Sep 7), Our Lady of Aparecida (Oct 12), All Souls' Day (Nov 2), Republic Day (Nov 15), Christmas |
+| **Western Calendar** | New Year (Jan 1, 00:00), Valentine's Day (Feb 14, 09:00), Easter (movable, 09:00), Halloween (Oct 31, 09:00), Christmas (Dec 25, 09:00). Illustration for every event. |
+| **Brazilian Holidays** | New Year (Jan 1, 00:00), Carnival (movable, 47 days before Easter), Good Friday (movable), Easter (movable), Tiradentes (Apr 21), Labor Day (May 1), Independence Day (Sep 7), Our Lady of Aparecida (Oct 12), All Souls' Day (Nov 2), Republic Day (Nov 15), Christmas (Dec 25) — all at 09:00 except New Year. Illustration for every event. |
+| **Islamic Calendar (Hijri)** | Umm al-Qura lunar calendar: Isra and Mi'raj, Mid-Sha'ban, Start of Ramadan, Laylat al-Qadr, Eid al-Fitr, Day of Arafah, Eid al-Adha, Islamic New Year, Ashura and Mawlid. Dates follow the Hijri calendar and move earlier each year. Text-only. |
+| **Chinese Holidays** | New Year's Day (Jan 1), Chinese New Year's Eve, Chinese New Year (Spring Festival), Qingming Festival, Labor Day, Dragon Boat Festival, Mid-Autumn Festival, National Day (Golden Week) and Double Ninth Festival, including the 2027 official days off. Most dates follow the lunisolar calendar and change every year. Text-only. |
+| **Catholic Liturgical Calendar** | Fixed solemnities (Mary Mother of God, Epiphany, Assumption, All Saints, All Souls, Immaculate Conception, Christmas) and movable feasts calculated from Easter (Ash Wednesday, Palm Sunday, Holy Thursday, Good Friday, Easter Sunday, Divine Mercy Sunday, Ascension, Pentecost, Trinity Sunday, Corpus Christi). Text-only. |
+| **Orthodox Church Calendar** | 24 events: fixed feasts on the Julian (Old) calendar shown at their Gregorian equivalent dates (for example, Nativity of Christ on Jan 7) and movable feasts calculated from Orthodox Easter (Pascha) — Forgiveness Sunday, Clean Monday, Sunday of Orthodoxy, Palm Sunday, Holy Thursday, Great Friday, Great Saturday, Pascha, St. Thomas Sunday, Ascension, Pentecost and All Saints Sunday. Text-only, with no images. |
 
-On the first launch of version 1.3.0 (or when opening old data without calendar events), the Western Calendar is activated automatically. Each pack can be removed later without affecting your own events.
+On the first launch of version 1.3.0 (or when opening old data without calendar events), the Western Calendar is activated automatically. Each pack can be removed later without affecting your own events. If you already had the Brazilian Holidays pack active, deactivate and activate it again to load the new/updated illustrations in existing events.
 
 ### Importing calendars
 
@@ -174,6 +178,9 @@ English is the default. Open **Settings → Interface language** to choose:
 - English
 - Português (Brasil)
 - Español
+- Русский
+- 简体中文
+- العربية
 
 The change applies immediately to the whole interface, tray menu, toasts, Windows notification buttons and file dialogs. Dates and times follow the selected language too:
 
@@ -182,6 +189,9 @@ The change applies immediately to the whole interface, tray menu, toasts, Window
 | English | `Dec 17, 2026 at 2:30 PM` |
 | Português (Brasil) | `17/12/2026 às 14:30` |
 | Español | `17/12/2026 a las 14:30` |
+| Русский | `17.12.2026 в 14:30` |
+| 简体中文 | `2026年12月17日 14:30` |
+| العربية | `17/12/2026 الساعة 14:30` |
 
 Automatic formats follow the language above. You can override the date order and the 12/24-hour time format in **Settings → Calendar** (or **Settings → All → Calendar**), with a live preview.
 
@@ -191,7 +201,7 @@ Memori can send an alert message whenever a reminder fires (the first alert and 
 
 > **Note:** remote notifications are alert-only (one-way). Marking a reminder as done still happens in the app or in the system notification. WhatsApp and Signal are not supported — see [WhatsApp](#whatsapp-not-supported) and [Signal](#signal-not-supported) below, and the in-app explanation cards in **Settings → Remote notifications**.
 
-Each remote notification card in **Settings → Remote notifications** has its channel icon and a **How to set up** button that opens the same step-by-step instructions below, in English, Portuguese or Spanish.
+Each remote notification card in **Settings → Remote notifications** has its channel icon and a **How to set up** button that opens the same step-by-step instructions below, in the selected language.
 
 ### Telegram
 
@@ -235,7 +245,7 @@ WhatsApp does not offer a free, open API for personal accounts. Official automat
 
 Signal has no official bot API for sending automated messages. The only way to automate a Signal account is to self-host a bridge such as `signal-cli`, linked to a phone number, which requires a computer or server running all the time and constant maintenance. For this reason, Memori does not include Signal.
 
-Both explanations are shown right inside Settings in English, Portuguese and Spanish, next to the WhatsApp and Signal icons.
+Both explanations are shown right inside Settings in the selected language, next to the WhatsApp and Signal icons.
 
 ### Credentials and privacy
 
@@ -360,16 +370,16 @@ src/
   calendar.rs  annual calendar: ready-made packs, images, JSON/ICS/URL import, export
   freegames.rs free games: GamerPower, Epic Games Store and Lenovo Game Key Drops feeds, cover images, filtering, dedupe, alerts
   storage.rs   local persistence, backup export and import
-  i18n.rs      translations (English, Português do Brasil, Español)
+  i18n.rs      translations (English, Português do Brasil, Español, Русский, 简体中文, العربية)
   remote.rs    Telegram and Discord notification senders
   notify.rs    native notifications per operating system
   tray.rs      system tray icon and menu
   instance.rs  single instance and activation via reminders-check:// protocol
   autostart.rs automatic startup with the system
-  theme.rs     dark (Epic-inspired) and light palettes, fonts (Inter) and visual style
+  theme.rs     dark (Epic-inspired) and light palettes, fonts (Inter, Noto Sans Arabic, Noto Sans SC) and visual style
   widgets.rs   custom-drawn interface components
 assets/
-  icon.png, icon.ico, fonts/ (Inter, SIL OFL license in fonts/OFL.txt)
+  icon.png, icon.ico, fonts/ (Inter, Noto Sans Arabic and Noto Sans SC, SIL OFL licenses)
   channels/    WhatsApp, Signal, Telegram and Discord icons
   icons/       GitHub, Epic Games, Steam, GOG and itch.io brand icons
   calendar/    illustrations for the ready-made calendars
@@ -383,7 +393,7 @@ build.rs       Windows executable icon and metadata
 cargo test
 ```
 
-The tests cover cycle and month calculations (including end of month), repeated alerts up to the limit, cycle reset on check-in, data serialization, disk save/load, corrupted file backup, backup export/import (including calendar events), the activation protocol, localization (dates, plurals, phrases), settings defaults, the Telegram/Discord request payloads and error handling (against a local mock HTTP server), the calendar (Easter dates, leap-year clamping, yearly firing, ready-made packs and duplicate skipping, JSON/ICS parsing, calendar export/import and image data URLs) and free games (GamerPower, Epic Games Store and Lenovo Game Key Drops parsing, date hints and year rollover, filtering, three-source merging and duplicate removal, cover image extraction and preference, thumbnail decoding, baseline/alert-once behavior, seen-list sanitization and URL validation).
+The tests cover cycle and month calculations (including end of month), repeated alerts up to the limit, cycle reset on check-in, data serialization, disk save/load, corrupted file backup, backup export/import (including calendar events), the activation protocol, localization in all six languages (dates, Russian/Arabic plurals, dynamic phrases), settings defaults, the Telegram/Discord request payloads and error handling (against a local mock HTTP server), the calendar (Easter dates, leap-year clamping, yearly firing, ready-made packs and duplicate skipping, JSON/ICS parsing, calendar export/import and image data URLs) and free games (GamerPower, Epic Games Store and Lenovo Game Key Drops parsing, date hints and year rollover, filtering, three-source merging and duplicate removal, cover image extraction and preference, thumbnail decoding, baseline/alert-once behavior, seen-list sanitization and URL validation).
 
 ## License
 
@@ -391,7 +401,7 @@ Copyright (C) 2026 Kapie77.
 
 This project is free software distributed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.
 
-The [Inter](https://rsms.me/inter/) font, included in `assets/fonts/`, is licensed under the SIL Open Font License 1.1 (see `assets/fonts/OFL.txt`).
+The [Inter](https://rsms.me/inter/), [Noto Sans Arabic](https://fonts.google.com/noto/specimen/Noto+Sans+Arabic) and [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) fonts, included in `assets/fonts/`, are licensed under the SIL Open Font License 1.1 (see `assets/fonts/OFL.txt`, `assets/fonts/OFL-NotoSansArabic.txt` and `assets/fonts/OFL-NotoSansSC.txt`).
 
 ---
 

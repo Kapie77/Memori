@@ -41,7 +41,9 @@ const IMG_APARECIDA: &[u8] = include_bytes!("../assets/calendar/aparecida.png");
 const IMG_FINADOS: &[u8] = include_bytes!("../assets/calendar/finados.png");
 const IMG_REPUBLIC: &[u8] = include_bytes!("../assets/calendar/republic.png");
 const IMG_BR_NEWYEAR: &[u8] = include_bytes!("../assets/calendar/brazil-newyear.png");
+const IMG_BR_CARNIVAL: &[u8] = include_bytes!("../assets/calendar/brazil-carnival.png");
 const IMG_BR_GOOD_FRIDAY: &[u8] = include_bytes!("../assets/calendar/brazil-good-friday.png");
+const IMG_BR_LABOR: &[u8] = include_bytes!("../assets/calendar/brazil-labor.png");
 const IMG_BR_EASTER: &[u8] = include_bytes!("../assets/calendar/brazil-easter.png");
 const IMG_BR_TIRADENTES: &[u8] = include_bytes!("../assets/calendar/brazil-tiradentes.png");
 const IMG_BR_INDEPENDENCE: &[u8] = include_bytes!("../assets/calendar/brazil-independence.png");
@@ -206,7 +208,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -47,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_BR_CARNIVAL)),
             src_brazil.clone(),
             now,
         ),
@@ -248,7 +250,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_BR_LABOR)),
             src_brazil.clone(),
             now,
         ),
@@ -2123,6 +2125,10 @@ mod tests {
         // O calendário brasileiro usa as novas artes próprias.
         assert_eq!(image_bytes(brazil, newyear), IMG_BR_NEWYEAR);
         assert_eq!(
+            image_bytes(brazil, CalendarRule::Easter { offset_days: -47 }),
+            IMG_BR_CARNIVAL
+        );
+        assert_eq!(
             image_bytes(brazil, CalendarRule::Easter { offset_days: -2 }),
             IMG_BR_GOOD_FRIDAY
         );
@@ -2132,37 +2138,32 @@ mod tests {
             IMG_BR_TIRADENTES
         );
         assert_eq!(
+            image_bytes(brazil, CalendarRule::Annual { month: 5, day: 1 }),
+            IMG_BR_LABOR
+        );
+        assert_eq!(
             image_bytes(brazil, CalendarRule::Annual { month: 9, day: 7 }),
             IMG_BR_INDEPENDENCE
         );
+        assert_eq!(
+            image_bytes(brazil, CalendarRule::Annual { month: 10, day: 12 }),
+            IMG_APARECIDA
+        );
+        assert_eq!(
+            image_bytes(brazil, CalendarRule::Annual { month: 11, day: 2 }),
+            IMG_FINADOS
+        );
+        assert_eq!(
+            image_bytes(brazil, CalendarRule::Annual { month: 11, day: 15 }),
+            IMG_REPUBLIC
+        );
         assert_eq!(image_bytes(brazil, christmas), IMG_BR_CHRISTMAS);
 
-        for rule in [
-            newyear,
-            CalendarRule::Easter { offset_days: -2 },
-            easter,
-            CalendarRule::Annual { month: 4, day: 21 },
-            CalendarRule::Annual { month: 9, day: 7 },
-            christmas,
-        ] {
-            let event = brazil.events.iter().find(|e| e.rule == rule).unwrap();
+        // Todas as datas do calendário brasileiro têm arte própria em 400x240.
+        for event in &brazil.events {
             let image = decode_image(event.image.as_deref().unwrap()).unwrap();
             assert_eq!(image.resolution(), [400, 240]);
         }
-
-        // Datas ainda sem arte nova continuam sem imagem ou com a arte antiga.
-        let image_of = |rule: CalendarRule| {
-            brazil
-                .events
-                .iter()
-                .find(|e| e.rule == rule)
-                .and_then(|e| e.image.clone())
-        };
-        assert!(image_of(CalendarRule::Easter { offset_days: -47 }).is_none());
-        assert!(image_of(CalendarRule::Annual { month: 5, day: 1 }).is_none());
-        assert!(image_of(CalendarRule::Annual { month: 10, day: 12 }).is_some());
-        assert!(image_of(CalendarRule::Annual { month: 11, day: 2 }).is_some());
-        assert!(image_of(CalendarRule::Annual { month: 11, day: 15 }).is_some());
     }
 
     #[test]
