@@ -1524,6 +1524,13 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .or_else(|| Some(IMPORTED_SOURCE.to_string()));
+    let calendar = obj
+        .get("calendar")
+        .or_else(|| obj.get("calendar_name"))
+        .or_else(|| obj.get("tag"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let created_at = obj
         .get("created_at")
         .and_then(|v| serde_json::from_value::<DateTime<Utc>>(v.clone()).ok())
@@ -1559,6 +1566,7 @@ fn parse_event_value(raw: &Value, tr: &Tr, now: DateTime<Utc>) -> Option<Calenda
         last_fired_year,
         last_fired_on,
         source,
+        calendar,
         created_at,
     })
 }
@@ -1666,6 +1674,7 @@ fn parse_ics_calendar(text: &str, tr: &Tr) -> Result<ImportedCalendar, String> {
                             last_fired_year: None,
                             last_fired_on: None,
                             source: Some(IMPORTED_SOURCE.to_string()),
+                            calendar: None,
                             created_at: now,
                         });
                     }
@@ -2848,6 +2857,39 @@ mod tests {
         if let Some(parent) = Path::new(restored).parent() {
             let _ = fs::remove_dir_all(parent);
         }
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn calendar_export_roundtrip_preserves_calendar_tag() {
+        let tr = Language::En.tr();
+        let dir = std::env::temp_dir().join(format!("rc-cal-tag-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut event =
+            CalendarEvent::new_annual("Festa", "", 12, 31, 23, 30, None, None, Utc::now());
+        event.calendar = Some("Família".into());
+        let path = dir.join("selected-calendar.json");
+        export_events(&path, std::slice::from_ref(&event), Some("Família")).unwrap();
+
+        let exported: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(exported["name"], "Família");
+        assert_eq!(exported["events"][0]["calendar"], "Família");
+
+        let imported = import_calendar_file(&path, tr).unwrap();
+        assert_eq!(imported.name.as_deref(), Some("Família"));
+        assert_eq!(imported.events.len(), 1);
+        assert_eq!(imported.events[0].calendar.as_deref(), Some("Família"));
+
+        // Arquivos antigos, sem o campo de calendário, continuam válidos.
+        let legacy = r#"{"events":[{"title":"Old","month":1,"day":1}]}"#;
+        let parsed = parse_calendar_text(legacy, tr).unwrap();
+        assert!(parsed.events[0].calendar.is_none());
+
+        // Aceita também calendar_name/tag e normaliza espaços.
+        let tagged =
+            r#"{"events":[{"title":"Tagged","month":1,"day":1,"calendar":"  Trabalho  "}]}"#;
+        let parsed = parse_calendar_text(tagged, tr).unwrap();
+        assert_eq!(parsed.events[0].calendar.as_deref(), Some("Trabalho"));
         let _ = fs::remove_dir_all(dir);
     }
 

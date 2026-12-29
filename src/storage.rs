@@ -439,6 +439,14 @@ pub fn sanitize_calendar_events(events: &mut [CalendarEvent], tr: &Tr) {
                 e.source = Some(trimmed.chars().take(64).collect());
             }
         }
+        if let Some(calendar) = &e.calendar {
+            let trimmed = calendar.trim();
+            if trimmed.is_empty() {
+                e.calendar = None;
+            } else {
+                e.calendar = Some(trimmed.chars().take(64).collect());
+            }
+        }
         if let Some(custom) = &e.sound_custom {
             let trimmed = custom.trim();
             if trimmed.is_empty() {
@@ -944,9 +952,11 @@ mod tests {
             last_fired_year: None,
             last_fired_on: None,
             source: Some("  ".into()),
+            calendar: Some("  Feriados  ".into()),
             created_at: Utc::now(),
         }];
         sanitize_calendar_events(&mut events, Language::En.tr());
+        assert_eq!(events[0].calendar.as_deref(), Some("Feriados"));
         assert_eq!(events[0].title, "Untitled event");
         assert_eq!(events[0].description, "hi");
         assert_eq!(events[0].hour, 23);
@@ -973,6 +983,7 @@ mod tests {
             last_fired_year: Some(2027),
             last_fired_on: None,
             source: Some("islamic".into()),
+            calendar: None,
             created_at: Utc::now(),
         }];
         sanitize_calendar_events(&mut events, Language::En.tr());
@@ -1053,6 +1064,7 @@ mod tests {
                 last_fired_year: None,
                 last_fired_on: None,
                 source: Some("chinese".into()),
+                calendar: None,
                 created_at: Utc::now(),
             },
             CalendarEvent {
@@ -1069,6 +1081,7 @@ mod tests {
                 last_fired_year: None,
                 last_fired_on: None,
                 source: Some("chinese".into()),
+                calendar: None,
                 created_at: Utc::now(),
             },
         ];
@@ -1097,6 +1110,7 @@ mod tests {
                 last_fired_year: None,
                 last_fired_on: None,
                 source: Some("orthodox".into()),
+                calendar: None,
                 created_at: Utc::now(),
             },
             CalendarEvent {
@@ -1113,6 +1127,7 @@ mod tests {
                 last_fired_year: None,
                 last_fired_on: None,
                 source: Some("orthodox".into()),
+                calendar: None,
                 created_at: Utc::now(),
             },
         ];
@@ -1284,6 +1299,51 @@ mod tests {
         assert!(reminders_json["notification_sounds"]["reminder"].is_object());
         assert!(reminders_json["notification_sounds"]["calendar"].is_null());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn backup_roundtrip_keeps_all_calendar_tags() {
+        let path = temp_path("calendar-tags-backup.json");
+        let mut store = Store::default();
+        let mut first =
+            CalendarEvent::new_annual("Ano Novo", "", 1, 1, 9, 0, None, None, Utc::now());
+        first.calendar = Some("  Família  ".into());
+        let mut second =
+            CalendarEvent::new_annual("Reunião", "", 3, 10, 9, 0, None, None, Utc::now());
+        second.calendar = Some("Trabalho".into());
+        store.calendar_events.push(first);
+        store.calendar_events.push(second);
+
+        let counts = export_backup(&store, &path, BackupScope::Everything).unwrap();
+        assert_eq!(counts.events, 2);
+        let imported = import_backup(&path, Language::En.tr()).unwrap();
+        assert_eq!(imported.calendar_events.len(), 2);
+        assert_eq!(
+            imported.calendar_events[0].calendar.as_deref(),
+            Some("Família")
+        );
+        assert_eq!(
+            imported.calendar_events[1].calendar.as_deref(),
+            Some("Trabalho")
+        );
+
+        let mut current = Vec::new();
+        let (added, skipped) = merge_calendar_events(&mut current, imported.calendar_events);
+        assert_eq!((added, skipped), (2, 0));
+        assert_eq!(current[0].calendar.as_deref(), Some("Família"));
+        assert_eq!(current[1].calendar.as_deref(), Some("Trabalho"));
+
+        // Eventos antigos sem o campo `calendar` continuam sendo aceitos.
+        let legacy = serde_json::json!({
+            "id": uuid::Uuid::new_v4(),
+            "title": "Legacy",
+            "month": 1,
+            "day": 1
+        });
+        let legacy_event: CalendarEvent = serde_json::from_value(legacy).unwrap();
+        assert!(legacy_event.calendar.is_none());
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

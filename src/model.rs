@@ -600,6 +600,9 @@ pub struct CalendarEvent {
     /// Calendário de origem (ex.: `western`, `brazil`, `islamic`, `chinese`, `import`).
     #[serde(default)]
     pub source: Option<String>,
+    /// Nome/tag do calendário do usuário ao qual o evento pertence (opcional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<String>,
     #[serde(default = "default_created_at")]
     pub created_at: DateTime<Utc>,
 }
@@ -636,6 +639,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -664,6 +668,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -693,6 +698,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -726,6 +732,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -759,6 +766,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -792,6 +800,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -820,6 +829,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
@@ -856,6 +866,7 @@ impl CalendarEvent {
             last_fired_year: None,
             last_fired_on: None,
             source,
+            calendar: None,
             created_at: now,
         }
     }
