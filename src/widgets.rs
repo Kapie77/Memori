@@ -18,6 +18,7 @@ use crate::theme;
 pub enum ButtonKind {
     Primary,
     Secondary,
+    Surface,
     Ghost,
     Success,
     Danger,
@@ -53,6 +54,13 @@ fn button_palette(kind: ButtonKind) -> ButtonPalette {
             bg: theme::p().surface_2,
             hover: theme::p().surface_3,
             pressed: theme::p().secondary_pressed,
+            fg: theme::p().text,
+            stroke: Some(theme::p().border),
+        },
+        ButtonKind::Surface => ButtonPalette {
+            bg: theme::p().surface,
+            hover: theme::p().surface_2,
+            pressed: theme::p().surface_3,
             fg: theme::p().text,
             stroke: Some(theme::p().border),
         },
@@ -359,6 +367,48 @@ pub fn three_dots_button(ui: &mut Ui, kind: ButtonKind, size: f32) -> Response {
 
     let response = response.on_hover_cursor(CursorIcon::PointingHand);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "More actions".to_string()));
+    response
+}
+
+/// Label selecionável que mantém a seleção de texto ativa mesmo quando o
+/// widget sai da área visível (por exemplo, ao rolar a página). O `Label` do
+/// egui só registra a seleção quando o retângulo está visível, o que faz a
+/// seleção ser descartada ao rolar; aqui registramos sempre.
+pub fn selectable_label(ui: &mut Ui, label: egui::Label) -> Response {
+    let (galley_pos, galley, mut response) = label.layout_in_ui(ui);
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), galley.text()));
+
+    if ui.is_rect_visible(response.rect) && galley.elided {
+        let job = egui::text::LayoutJob {
+            sections: galley.job.sections.clone(),
+            text: galley.job.text.clone(),
+            ..egui::text::LayoutJob::default()
+        };
+        response = response.on_hover_text(job);
+    }
+
+    let response_color = ui.style().visuals.text_color();
+    let underline = if response.has_focus() || response.highlighted() {
+        Stroke::new(1.0, response_color)
+    } else {
+        Stroke::NONE
+    };
+
+    if ui.style().interaction.selectable_labels {
+        egui::text_selection::LabelSelectionState::label_text_selection(
+            ui,
+            &response,
+            galley_pos,
+            galley,
+            response_color,
+            underline,
+        );
+    } else if ui.is_rect_visible(response.rect) {
+        ui.painter().add(
+            egui::epaint::TextShape::new(galley_pos, galley, response_color)
+                .with_underline(underline),
+        );
+    }
     response
 }
 

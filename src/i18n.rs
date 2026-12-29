@@ -3046,7 +3046,6 @@ define_tr! {
     builtin_active: "Active", "Ativo", "Activo", "Активные", "活跃", "نشط";
     builtin_activate: "Activate", "Ativar", "Activar", "Активировать", "激活", "تفعيل";
     builtin_deactivate: "Deactivate", "Desativar", "Desactivar", "Деактивировать", "停用", "إلغاء التنشيط";
-    builtin_disabled: "Deactivated", "Desativado", "Desactivado", "Деактивирован", "已停用", "معطل";
     builtin_remove: "Remove", "Remover", "Quitar", "Удалить", "移除", "إزالة";
     builtin_western_name: "Western Calendar", "Calendário Ocidental", "Calendario Occidental", "Западный календарь", "西历", "التقويم الغربي";
     builtin_western_desc: "New Year, Valentine's Day, Easter, Halloween and Christmas, with illustrations.", "Ano Novo, Dia de São Valentim, Páscoa, Halloween e Natal, com ilustrações.", "Año Nuevo, Día de San Valentín, Pascua, Halloween y Navidad, con ilustraciones.", "Новый год, День святого Валентина, Пасха, Хэллоуин и Рождество с иллюстрациями.", "新年、情人节、复活节、万圣节和圣诞节，附有插图。", "رأس السنة، عيد الحب، عيد الفصح، عيد الهالوين وعيد الميلاد، مع الرسوم التوضيحية.";

@@ -34,8 +34,12 @@ const MAX_IMAGE_FILE_BYTES: u64 = 15 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION: u32 = 900;
 
 const IMG_VALENTINE: &[u8] = include_bytes!("../assets/calendar/valentines-day.png");
-const IMG_EASTER: &[u8] = include_bytes!("../assets/calendar/easter-sunday.png");
+const IMG_NEW_YEAR: &[u8] = include_bytes!("../assets/calendar/new-year.png");
+const IMG_EASTER: &[u8] = include_bytes!("../assets/calendar/easter.png");
 const IMG_HALLOWEEN: &[u8] = include_bytes!("../assets/calendar/halloween.png");
+const IMG_CHRISTMAS: &[u8] = include_bytes!("../assets/calendar/christmas.png");
+const IMG_LABOR_DAY: &[u8] = include_bytes!("../assets/calendar/labors-day.png");
+
 const IMG_CATHOLIC_MARY: &[u8] = include_bytes!("../assets/calendar/mary-mother-of-god.png");
 const IMG_CATHOLIC_EPIPHANY: &[u8] = include_bytes!("../assets/calendar/epiphany-of-the-lord.png");
 const IMG_CATHOLIC_ASH_WEDNESDAY: &[u8] = include_bytes!("../assets/calendar/ash-wednesday.png");
@@ -46,6 +50,15 @@ const IMG_CATHOLIC_DIVINE_MERCY: &[u8] =
     include_bytes!("../assets/calendar/divine-mercy-sunday.png");
 const IMG_CATHOLIC_ASCENSION: &[u8] =
     include_bytes!("../assets/calendar/ascension-of-the-lord.png");
+const IMG_CATHOLIC_PENTECOST: &[u8] = include_bytes!("../assets/calendar/pentecost.png");
+const IMG_CATHOLIC_TRINITY: &[u8] = include_bytes!("../assets/calendar/trinity-sunday.png");
+const IMG_CATHOLIC_CORPUS_CHRISTI: &[u8] = include_bytes!("../assets/calendar/corpus-christi.png");
+const IMG_CATHOLIC_ASSUMPTION: &[u8] =
+    include_bytes!("../assets/calendar/assumption-of-our-lady.png");
+const IMG_CATHOLIC_ALL_SAINTS: &[u8] = include_bytes!("../assets/calendar/all-saints-day.png");
+const IMG_CATHOLIC_IMMACULATE: &[u8] =
+    include_bytes!("../assets/calendar/immaculate-conception.png");
+
 const IMG_APARECIDA: &[u8] = include_bytes!("../assets/calendar/aparecida.png");
 const IMG_FINADOS: &[u8] = include_bytes!("../assets/calendar/finados.png");
 const IMG_REPUBLIC: &[u8] = include_bytes!("../assets/calendar/republic.png");
@@ -57,6 +70,81 @@ const IMG_BR_EASTER: &[u8] = include_bytes!("../assets/calendar/brazil-easter.pn
 const IMG_BR_TIRADENTES: &[u8] = include_bytes!("../assets/calendar/brazil-tiradentes.png");
 const IMG_BR_INDEPENDENCE: &[u8] = include_bytes!("../assets/calendar/brazil-independence.png");
 const IMG_BR_CHRISTMAS: &[u8] = include_bytes!("../assets/calendar/brazil-christmas.png");
+
+const IMG_ORTHODOX_THEOPHANY: &[u8] =
+    include_bytes!("../assets/calendar/theophany-baptism-of-the-Lord.png");
+const IMG_ORTHODOX_MEETING: &[u8] =
+    include_bytes!("../assets/calendar/meeting-of-the-Lord-in-the-temple.png");
+const IMG_ORTHODOX_ANNUNCIATION: &[u8] =
+    include_bytes!("../assets/calendar/annunciation-of-the-most-holy-theotokos.png");
+const IMG_ORTHODOX_JOHN_BAPTIST: &[u8] =
+    include_bytes!("../assets/calendar/nativity-of-st-john-the-baptist.png");
+const IMG_ORTHODOX_PETER_PAUL: &[u8] =
+    include_bytes!("../assets/calendar/saints-peter-and-paul.png");
+const IMG_ORTHODOX_TRANSFIGURATION: &[u8] =
+    include_bytes!("../assets/calendar/transfiguration-of-the-lord.png");
+const IMG_ORTHODOX_DORMITION: &[u8] =
+    include_bytes!("../assets/calendar/dormition-of-the-most-holy-theotokos.png");
+const IMG_ORTHODOX_NATIVITY_THEOTOKOS: &[u8] =
+    include_bytes!("../assets/calendar/nativity-of-the-most-holy-theotokos.png");
+const IMG_ORTHODOX_CROSS: &[u8] =
+    include_bytes!("../assets/calendar/exaltation-of-the-holy-cross.png");
+const IMG_ORTHODOX_ENTRY_THEOTOKOS: &[u8] =
+    include_bytes!("../assets/calendar/entry-of-the-most-holy-theotokos-into-the-temple.png");
+const IMG_ORTHODOX_CHRISTMAS: &[u8] =
+    include_bytes!("../assets/calendar/nativity-of-christ-christmas.png");
+const IMG_ORTHODOX_FORGIVENESS: &[u8] =
+    include_bytes!("../assets/calendar/forgiveness-sunday-cheesefare-sunday.png");
+const IMG_ORTHODOX_CLEAN_MONDAY: &[u8] =
+    include_bytes!("../assets/calendar/clean-monday-start-of-great-lent.png");
+const IMG_ORTHODOX_ORTHODOXY: &[u8] = include_bytes!("../assets/calendar/sunday-of-orthodoxy.png");
+const IMG_ORTHODOX_PALM: &[u8] =
+    include_bytes!("../assets/calendar/palm-sunday-entry-into-jerusalem.png");
+const IMG_ORTHODOX_HOLY_THURSDAY: &[u8] =
+    include_bytes!("../assets/calendar/holy-thursday-mystical-supper.png");
+const IMG_ORTHODOX_GREAT_FRIDAY: &[u8] = include_bytes!("../assets/calendar/great-friday.png");
+const IMG_ORTHODOX_GREAT_SATURDAY: &[u8] = include_bytes!("../assets/calendar/great-saturday.png");
+const IMG_ORTHODOX_PASCHA: &[u8] =
+    include_bytes!("../assets/calendar/pascha-resurrection-of-Christ.png");
+const IMG_ORTHODOX_THOMAS: &[u8] =
+    include_bytes!("../assets/calendar/st-thomas-sunday-antipascha.png");
+const IMG_ORTHODOX_PENTECOST: &[u8] =
+    include_bytes!("../assets/calendar/pentecost-holy-trinity.png");
+const IMG_ORTHODOX_ALL_SAINTS: &[u8] = include_bytes!("../assets/calendar/all-saints-sunday.png");
+
+const IMG_ISLAMIC_ISRA: &[u8] = include_bytes!("../assets/calendar/isra-and-miraj.png");
+const IMG_ISLAMIC_SHABAN: &[u8] = include_bytes!("../assets/calendar/mid-shaban.png");
+const IMG_ISLAMIC_RAMADAN: &[u8] = include_bytes!("../assets/calendar/start-of-ramadan.png");
+const IMG_ISLAMIC_QADR: &[u8] = include_bytes!("../assets/calendar/laylat-al-qadr.png");
+const IMG_ISLAMIC_FITR: &[u8] = include_bytes!("../assets/calendar/eid-al-fitr.png");
+const IMG_ISLAMIC_ARAFAT: &[u8] = include_bytes!("../assets/calendar/day-of-arafah.png");
+const IMG_ISLAMIC_ADHA: &[u8] = include_bytes!("../assets/calendar/eid-al-adha.png");
+const IMG_ISLAMIC_NEWYEAR: &[u8] = include_bytes!("../assets/calendar/islamic-new-year.png");
+const IMG_ISLAMIC_ASHURA: &[u8] = include_bytes!("../assets/calendar/ashura.png");
+const IMG_ISLAMIC_MAWLID: &[u8] = include_bytes!("../assets/calendar/mawlid.png");
+
+const IMG_CHINESE_NEWYEARS_DAY: &[u8] = include_bytes!("../assets/calendar/new-years-day.png");
+const IMG_CHINESE_EVE: &[u8] = include_bytes!("../assets/calendar/chinese-new-years-eve.png");
+const IMG_CHINESE_CNY: &[u8] =
+    include_bytes!("../assets/calendar/chinese-new-year-spring-festival.png");
+const IMG_CHINESE_QINGMING: &[u8] = include_bytes!("../assets/calendar/qingming-festival.png");
+const IMG_CHINESE_DRAGON: &[u8] = include_bytes!("../assets/calendar/dragon-boat-estival.png");
+const IMG_CHINESE_AUTUMN: &[u8] = include_bytes!("../assets/calendar/mid-autumn-festival.png");
+const IMG_CHINESE_NATIONAL: &[u8] =
+    include_bytes!("../assets/calendar/national-day-golden-week.png");
+const IMG_CHINESE_DOUBLE_NINTH: &[u8] =
+    include_bytes!("../assets/calendar/double-ninth-festival-chongyang.png");
+
+const IMG_US_MLK: &[u8] = include_bytes!("../assets/calendar/martin-luther-king-jr-day.png");
+const IMG_US_PRESIDENTS: &[u8] =
+    include_bytes!("../assets/calendar/presidents-day-washingtons-birthday.png");
+const IMG_US_MEMORIAL: &[u8] = include_bytes!("../assets/calendar/memorial-day.png");
+const IMG_US_JUNETEENTH: &[u8] =
+    include_bytes!("../assets/calendar/juneteenth-national-independence-day.png");
+const IMG_US_INDEPENDENCE: &[u8] = include_bytes!("../assets/calendar/independence-day.png");
+const IMG_US_COLUMBUS: &[u8] = include_bytes!("../assets/calendar/columbus-day.png");
+const IMG_US_VETERANS: &[u8] = include_bytes!("../assets/calendar/veterans-day.png");
+const IMG_US_THANKSGIVING: &[u8] = include_bytes!("../assets/calendar/thanksgiving-day.png");
 
 // ---------------------------------------------------------------------------
 // Imagens (data URLs)
@@ -151,7 +239,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             0,
             0,
-            Some(png_data_url(IMG_BR_NEWYEAR)),
+            Some(png_data_url(IMG_NEW_YEAR)),
             src_western.clone(),
             now,
         ),
@@ -194,7 +282,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            Some(png_data_url(IMG_BR_CHRISTMAS)),
+            Some(png_data_url(IMG_CHRISTMAS)),
             src_western.clone(),
             now,
         ),
@@ -329,7 +417,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             27,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_ISRA)),
             src_islamic.clone(),
             now,
         ),
@@ -340,7 +428,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             15,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_SHABAN)),
             src_islamic.clone(),
             now,
         ),
@@ -351,7 +439,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_RAMADAN)),
             src_islamic.clone(),
             now,
         ),
@@ -362,7 +450,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             27,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_QADR)),
             src_islamic.clone(),
             now,
         ),
@@ -373,7 +461,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_FITR)),
             src_islamic.clone(),
             now,
         ),
@@ -384,7 +472,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             9,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_ARAFAT)),
             src_islamic.clone(),
             now,
         ),
@@ -395,7 +483,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             10,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_ADHA)),
             src_islamic.clone(),
             now,
         ),
@@ -406,7 +494,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_NEWYEAR)),
             src_islamic.clone(),
             now,
         ),
@@ -417,7 +505,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             10,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_ASHURA)),
             src_islamic.clone(),
             now,
         ),
@@ -428,7 +516,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             12,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ISLAMIC_MAWLID)),
             src_islamic.clone(),
             now,
         ),
@@ -442,7 +530,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             0,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_NEWYEARS_DAY)),
             src_chinese.clone(),
             now,
         ),
@@ -453,7 +541,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             30,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_EVE)),
             src_chinese.clone(),
             now,
         ),
@@ -464,7 +552,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_CNY)),
             src_chinese.clone(),
             now,
         ),
@@ -473,7 +561,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             tr.pack_chinese_qingming_desc,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_QINGMING)),
             src_chinese.clone(),
             now,
         ),
@@ -484,7 +572,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_LABOR_DAY)),
             src_chinese.clone(),
             now,
         ),
@@ -495,7 +583,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             5,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_DRAGON)),
             src_chinese.clone(),
             now,
         ),
@@ -506,7 +594,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             15,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_AUTUMN)),
             src_chinese.clone(),
             now,
         ),
@@ -517,7 +605,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_NATIONAL)),
             src_chinese.clone(),
             now,
         ),
@@ -528,7 +616,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             9,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHINESE_DOUBLE_NINTH)),
             src_chinese.clone(),
             now,
         ),
@@ -633,7 +721,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             49,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_PENTECOST)),
             src_catholic.clone(),
             now,
         ),
@@ -643,7 +731,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             56,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_TRINITY)),
             src_catholic.clone(),
             now,
         ),
@@ -653,7 +741,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             60,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_CORPUS_CHRISTI)),
             src_catholic.clone(),
             now,
         ),
@@ -664,7 +752,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             15,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_ASSUMPTION)),
             src_catholic.clone(),
             now,
         ),
@@ -675,7 +763,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_ALL_SAINTS)),
             src_catholic.clone(),
             now,
         ),
@@ -697,7 +785,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             8,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_IMMACULATE)),
             src_catholic.clone(),
             now,
         ),
@@ -708,7 +796,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            Some(png_data_url(IMG_BR_CHRISTMAS)),
+            Some(png_data_url(IMG_CHRISTMAS)),
             src_catholic.clone(),
             now,
         ),
@@ -733,7 +821,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             6,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_THEOPHANY)),
             src_orthodox.clone(),
             now,
         ),
@@ -744,7 +832,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             2,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_MEETING)),
             src_orthodox.clone(),
             now,
         ),
@@ -755,7 +843,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_ANNUNCIATION)),
             src_orthodox.clone(),
             now,
         ),
@@ -766,7 +854,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             24,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_JOHN_BAPTIST)),
             src_orthodox.clone(),
             now,
         ),
@@ -777,7 +865,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             29,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_PETER_PAUL)),
             src_orthodox.clone(),
             now,
         ),
@@ -788,7 +876,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             6,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_TRANSFIGURATION)),
             src_orthodox.clone(),
             now,
         ),
@@ -799,7 +887,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             15,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_DORMITION)),
             src_orthodox.clone(),
             now,
         ),
@@ -810,7 +898,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             8,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_NATIVITY_THEOTOKOS)),
             src_orthodox.clone(),
             now,
         ),
@@ -821,7 +909,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             14,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_CROSS)),
             src_orthodox.clone(),
             now,
         ),
@@ -832,7 +920,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             21,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_ENTRY_THEOTOKOS)),
             src_orthodox.clone(),
             now,
         ),
@@ -843,7 +931,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_CHRISTMAS)),
             src_orthodox.clone(),
             now,
         ),
@@ -853,7 +941,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -49,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_FORGIVENESS)),
             src_orthodox.clone(),
             now,
         ),
@@ -863,7 +951,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -48,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_CLEAN_MONDAY)),
             src_orthodox.clone(),
             now,
         ),
@@ -873,7 +961,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -42,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_ORTHODOXY)),
             src_orthodox.clone(),
             now,
         ),
@@ -883,7 +971,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -7,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_PALM)),
             src_orthodox.clone(),
             now,
         ),
@@ -893,7 +981,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -3,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_HOLY_THURSDAY)),
             src_orthodox.clone(),
             now,
         ),
@@ -903,7 +991,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -2,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_GREAT_FRIDAY)),
             src_orthodox.clone(),
             now,
         ),
@@ -913,7 +1001,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_GREAT_SATURDAY)),
             src_orthodox.clone(),
             now,
         ),
@@ -923,7 +1011,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             0,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_PASCHA)),
             src_orthodox.clone(),
             now,
         ),
@@ -933,7 +1021,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             7,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_THOMAS)),
             src_orthodox.clone(),
             now,
         ),
@@ -943,7 +1031,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             39,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CATHOLIC_ASCENSION)),
             src_orthodox.clone(),
             now,
         ),
@@ -953,7 +1041,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             49,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_PENTECOST)),
             src_orthodox.clone(),
             now,
         ),
@@ -963,7 +1051,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             56,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_ORTHODOX_ALL_SAINTS)),
             src_orthodox.clone(),
             now,
         ),
@@ -977,7 +1065,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             0,
             0,
-            None,
+            Some(png_data_url(IMG_NEW_YEAR)),
             src_us.clone(),
             now,
         ),
@@ -989,7 +1077,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             3,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_MLK)),
             src_us.clone(),
             now,
         ),
@@ -1001,7 +1089,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             3,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_PRESIDENTS)),
             src_us.clone(),
             now,
         ),
@@ -1013,7 +1101,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             -1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_MEMORIAL)),
             src_us.clone(),
             now,
         ),
@@ -1024,7 +1112,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             19,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_JUNETEENTH)),
             src_us.clone(),
             now,
         ),
@@ -1035,7 +1123,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             4,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_INDEPENDENCE)),
             src_us.clone(),
             now,
         ),
@@ -1047,7 +1135,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             1,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_LABOR_DAY)),
             src_us.clone(),
             now,
         ),
@@ -1059,7 +1147,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             2,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_COLUMBUS)),
             src_us.clone(),
             now,
         ),
@@ -1070,7 +1158,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             11,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_VETERANS)),
             src_us.clone(),
             now,
         ),
@@ -1082,7 +1170,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             4,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_US_THANKSGIVING)),
             src_us.clone(),
             now,
         ),
@@ -1093,7 +1181,7 @@ pub fn builtin_packs(lang: Language) -> Vec<CalendarPack> {
             25,
             9,
             0,
-            None,
+            Some(png_data_url(IMG_CHRISTMAS)),
             src_us.clone(),
             now,
         ),
@@ -1159,9 +1247,12 @@ pub fn activate_pack(
     let mut added = 0;
     for mut event in pack.events.clone() {
         // Evita duplicar feriados que já existem no calendário (ex.: Natal nos
-        // calendários Ocidental e do Brasil).
+        // Evita duplicar apenas eventos do próprio pacote; calendários
+        // diferentes podem ter a mesma data (ex.: Natal nos calendários
+        // Ocidental e do Brasil) e ambos devem aparecer no calendário.
         let duplicate = events.iter().any(|e| {
-            e.rule == event.rule
+            e.source == event.source
+                && e.rule == event.rule
                 && e.hour == event.hour
                 && e.minute == event.minute
                 && e.title == event.title
@@ -1823,7 +1914,7 @@ mod tests {
         assert_eq!(islamic.id, ISLAMIC_PACK);
         assert_eq!(islamic.name, "Calendário Islâmico (Hijri)");
         assert_eq!(islamic.events.len(), 10);
-        assert!(islamic.events.iter().all(|event| event.image.is_none()
+        assert!(islamic.events.iter().all(|event| event.image.is_some()
             && event.source.as_deref() == Some(ISLAMIC_PACK)
             && event.rule.is_movable()
             && (event.hour, event.minute) == (9, 0)));
@@ -1875,7 +1966,7 @@ mod tests {
         assert!(imported.events.iter().any(|event| event.rule
             == CalendarRule::Hijri { month: 9, day: 1 }
             && event.source.as_deref() == Some(ISLAMIC_PACK)));
-        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        assert!(imported.events.iter().all(|event| event.image.is_some()));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -1889,7 +1980,7 @@ mod tests {
         assert!(chinese
             .events
             .iter()
-            .all(|event| event.image.is_none() && event.source.as_deref() == Some(CHINESE_PACK)));
+            .all(|event| event.image.is_some() && event.source.as_deref() == Some(CHINESE_PACK)));
 
         let expected = [
             (
@@ -1974,7 +2065,7 @@ mod tests {
             .events
             .iter()
             .any(|event| event.rule == CalendarRule::Qingming));
-        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        assert!(imported.events.iter().all(|event| event.image.is_some()));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -1990,29 +2081,7 @@ mod tests {
             .iter()
             .all(|event| event.source.as_deref() == Some(CATHOLIC_PACK)
                 && (event.hour, event.minute) == (9, 0)));
-        assert_eq!(
-            catholic
-                .events
-                .iter()
-                .filter(|event| event.image.is_some())
-                .count(),
-            11
-        );
-        for rule in [
-            CalendarRule::Easter { offset_days: 49 },
-            CalendarRule::Easter { offset_days: 56 },
-            CalendarRule::Easter { offset_days: 60 },
-            CalendarRule::Annual { month: 8, day: 15 },
-            CalendarRule::Annual { month: 11, day: 1 },
-            CalendarRule::Annual { month: 12, day: 8 },
-        ] {
-            let event = catholic
-                .events
-                .iter()
-                .find(|event| event.rule == rule)
-                .unwrap();
-            assert!(event.image.is_none());
-        }
+        assert!(catholic.events.iter().all(|event| event.image.is_some()));
 
         let expected = [
             (CalendarRule::Annual { month: 1, day: 1 }, (2027, 1, 1)),
@@ -2109,7 +2178,7 @@ mod tests {
                 .iter()
                 .filter(|event| event.image.is_some())
                 .count(),
-            11
+            17
         );
         let _ = fs::remove_dir_all(dir);
     }
@@ -2121,9 +2190,21 @@ mod tests {
         assert_eq!(orthodox.id, ORTHODOX_PACK);
         assert_eq!(orthodox.name, "Calendário da Igreja Ortodoxa");
         assert_eq!(orthodox.events.len(), 24);
-        assert!(orthodox.events.iter().all(|event| event.image.is_none()
-            && event.source.as_deref() == Some(ORTHODOX_PACK)
-            && (event.hour, event.minute) == (9, 0)));
+        assert!(orthodox
+            .events
+            .iter()
+            .all(|event| event.source.as_deref() == Some(ORTHODOX_PACK)
+                && (event.hour, event.minute) == (9, 0)));
+        let no_image: Vec<_> = orthodox
+            .events
+            .iter()
+            .filter(|event| event.image.is_none())
+            .collect();
+        assert_eq!(no_image.len(), 1);
+        assert_eq!(
+            no_image[0].rule,
+            CalendarRule::JulianAnnual { month: 1, day: 1 }
+        );
 
         let expected = [
             (
@@ -2285,7 +2366,14 @@ mod tests {
         assert!(imported.events.iter().any(|event| event.rule
             == CalendarRule::JulianAnnual { month: 12, day: 25 }
             && event.source.as_deref() == Some(ORTHODOX_PACK)));
-        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        assert_eq!(
+            imported
+                .events
+                .iter()
+                .filter(|event| event.image.is_some())
+                .count(),
+            23
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -2296,7 +2384,7 @@ mod tests {
         assert_eq!(us.id, US_PACK);
         assert_eq!(us.name, "Feriados Federais dos EUA");
         assert_eq!(us.events.len(), 11);
-        assert!(us.events.iter().all(|event| event.image.is_none()
+        assert!(us.events.iter().all(|event| event.image.is_some()
             && event.source.as_deref() == Some(US_PACK)
             && (event.hour, event.minute)
                 == (if matches!(event.rule, CalendarRule::Annual { month: 1, day: 1 }) {
@@ -2430,7 +2518,7 @@ mod tests {
                 nth: 4,
             }
             && event.source.as_deref() == Some(US_PACK)));
-        assert!(imported.events.iter().all(|event| event.image.is_none()));
+        assert!(imported.events.iter().all(|event| event.image.is_some()));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -2452,7 +2540,7 @@ mod tests {
 
         // O calendário Ocidental foi atualizado e compartilha as artes novas
         // das datas que coincidem com outros calendários.
-        assert_eq!(image_bytes(western, newyear), IMG_BR_NEWYEAR);
+        assert_eq!(image_bytes(western, newyear), IMG_NEW_YEAR);
         assert_eq!(
             image_bytes(western, CalendarRule::Annual { month: 2, day: 14 }),
             IMG_VALENTINE
@@ -2462,7 +2550,7 @@ mod tests {
             image_bytes(western, CalendarRule::Annual { month: 10, day: 31 }),
             IMG_HALLOWEEN
         );
-        assert_eq!(image_bytes(western, christmas), IMG_BR_CHRISTMAS);
+        assert_eq!(image_bytes(western, christmas), IMG_CHRISTMAS);
 
         // O calendário brasileiro usa as novas artes próprias.
         assert_eq!(image_bytes(brazil, newyear), IMG_BR_NEWYEAR);
@@ -2537,13 +2625,37 @@ mod tests {
             IMG_CATHOLIC_ASCENSION
         );
         assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: 49 }),
+            IMG_CATHOLIC_PENTECOST
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: 56 }),
+            IMG_CATHOLIC_TRINITY
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Easter { offset_days: 60 }),
+            IMG_CATHOLIC_CORPUS_CHRISTI
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 8, day: 15 }),
+            IMG_CATHOLIC_ASSUMPTION
+        );
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 11, day: 1 }),
+            IMG_CATHOLIC_ALL_SAINTS
+        );
+        assert_eq!(
             image_bytes(catholic, CalendarRule::Annual { month: 11, day: 2 }),
             IMG_FINADOS
         );
-        assert_eq!(image_bytes(catholic, christmas), IMG_BR_CHRISTMAS);
+        assert_eq!(
+            image_bytes(catholic, CalendarRule::Annual { month: 12, day: 8 }),
+            IMG_CATHOLIC_IMMACULATE
+        );
+        assert_eq!(image_bytes(catholic, christmas), IMG_CHRISTMAS);
 
         // Todas as artes embutidas estão padronizadas em 400x240.
-        for pack in [western, brazil, catholic] {
+        for pack in &packs {
             for event in pack.events.iter().filter(|event| event.image.is_some()) {
                 let image = decode_image(event.image.as_deref().unwrap()).unwrap();
                 assert_eq!(image.resolution(), [400, 240]);
@@ -2552,6 +2664,25 @@ mod tests {
         for event in &brazil.events {
             assert!(event.image.is_some());
         }
+        let islamic = &packs[2];
+        let chinese = &packs[3];
+        let orthodox = &packs[5];
+        let us = &packs[6];
+        assert_eq!(
+            islamic.events.iter().filter(|e| e.image.is_some()).count(),
+            10
+        );
+        assert_eq!(
+            chinese.events.iter().filter(|e| e.image.is_some()).count(),
+            9
+        );
+        assert_eq!(
+            orthodox.events.iter().filter(|e| e.image.is_some()).count(),
+            23
+        );
+        assert_eq!(us.events.iter().filter(|e| e.image.is_some()).count(), 11);
+        assert!(islamic.events.iter().all(|e| e.image.is_some()));
+        assert!(chinese.events.iter().all(|e| e.image.is_some()));
     }
 
     #[test]
@@ -2564,19 +2695,21 @@ mod tests {
         assert!(pack_active(&events, WESTERN_PACK));
         assert!(!pack_active(&events, BRAZIL_PACK));
         // O calendário do Brasil compartilha Ano Novo, Páscoa e Natal com o
-        // Ocidental; os outros 8 feriados devem ser adicionados.
+        // Ocidental, mas os eventos dos dois calendários coexistem.
         let added_brazil = activate_pack(&mut events, &packs[1], now);
-        assert_eq!(added_brazil, 8);
-        assert_eq!(events.len(), 13);
+        assert_eq!(added_brazil, 11);
+        assert_eq!(events.len(), 16);
         assert!(pack_active(&events, BRAZIL_PACK));
+        // Reativar o mesmo pacote continua idempotente.
+        assert_eq!(activate_pack(&mut events, &packs[1], now), 0);
+        assert_eq!(events.len(), 16);
         let removed_brazil = remove_pack(&mut events, BRAZIL_PACK);
-        assert_eq!(removed_brazil, 8);
+        assert_eq!(removed_brazil, 11);
         assert_eq!(events.len(), 5);
         let added_islamic = activate_pack(&mut events, &packs[2], now);
         assert_eq!(added_islamic, 10);
         assert!(pack_active(&events, ISLAMIC_PACK));
         assert_eq!(remove_pack(&mut events, ISLAMIC_PACK), 10);
-        // No inglês, o Ano Novo chinês tem título próprio e não é deduplicado.
         let added_chinese = activate_pack(&mut events, &packs[3], now);
         assert_eq!(added_chinese, 9);
         assert!(pack_active(&events, CHINESE_PACK));

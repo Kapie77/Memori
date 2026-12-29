@@ -4019,7 +4019,8 @@ impl RemindersApp {
             });
         }
         ui.add_space(3.0);
-        ui.add(
+        widgets::selectable_label(
+            ui,
             Label::new(
                 RichText::new(tr.calendar_sub(total_events))
                     .font(theme::regular(13.5))
@@ -4399,7 +4400,8 @@ impl RemindersApp {
 
                         if total_events == 0 {
                             ui.add_space(10.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(format!(
                                         "{} — {}",
@@ -4541,7 +4543,8 @@ impl RemindersApp {
                                                         }
                                                     });
                                                     ui.add_space(6.0);
-                                                    ui.add(
+                                                    widgets::selectable_label(
+                                                        ui,
                                                         Label::new(
                                                             RichText::new(&event.title)
                                                                 .font(theme::semibold(14.5))
@@ -4551,7 +4554,8 @@ impl RemindersApp {
                                                     );
                                                     if !event.description.is_empty() {
                                                         ui.add_space(3.0);
-                                                        ui.add(
+                                                        widgets::selectable_label(
+                                                            ui,
                                                             Label::new(
                                                                 RichText::new(&event.description)
                                                                     .font(theme::regular(12.5))
@@ -4596,10 +4600,15 @@ impl RemindersApp {
                     );
 
                     ui.add_space((ui.available_height() - 36.0).max(8.0));
+                    let new_event_button_kind = if theme::p().dark {
+                        ButtonKind::Secondary
+                    } else {
+                        ButtonKind::Surface
+                    };
                     if widgets::button_full(
                         ui,
                         &format!("+  {}", tr.new_event_on_day),
-                        ButtonKind::Secondary,
+                        new_event_button_kind,
                         36.0,
                     )
                     .clicked()
@@ -4657,7 +4666,8 @@ impl RemindersApp {
             });
         });
         ui.add_space(3.0);
-        ui.add(
+        widgets::selectable_label(
+            ui,
             Label::new(
                 RichText::new(tr.calendars_subtitle)
                     .font(theme::regular(13.5))
@@ -4736,7 +4746,8 @@ impl RemindersApp {
                             }
                         });
                         ui.add_space(6.0);
-                        ui.add(
+                        widgets::selectable_label(
+                            ui,
                             Label::new(
                                 RichText::new(tr.calendar_import_hint)
                                     .font(theme::regular(12.0))
@@ -4761,12 +4772,6 @@ impl RemindersApp {
                         continue;
                     }
                     let active = calendar::pack_active(&self.store.calendar_events, pack.id);
-                    let disabled = self
-                        .store
-                        .settings
-                        .disabled_calendar_packs
-                        .iter()
-                        .any(|id| id == pack.id);
                     let expanded = self.expanded_packs.contains(pack.id);
                     egui::Frame::new()
                         .fill(theme::p().surface)
@@ -4781,7 +4786,8 @@ impl RemindersApp {
                                     .color(theme::p().text),
                             );
                             ui.add_space(2.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(pack.description)
                                         .font(theme::regular(12.5))
@@ -4811,14 +4817,6 @@ impl RemindersApp {
                                         theme::p().success_bright,
                                         theme::p().surface_2,
                                         Some(theme::alpha(theme::p().success, 120)),
-                                    );
-                                } else if disabled {
-                                    widgets::chip(
-                                        ui,
-                                        tr.builtin_disabled,
-                                        theme::p().muted,
-                                        theme::p().surface_2,
-                                        Some(theme::p().border),
                                     );
                                 }
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -4894,7 +4892,8 @@ impl RemindersApp {
                                         }
                                     });
                                     if !event.description.is_empty() {
-                                        ui.add(
+                                        widgets::selectable_label(
+                                            ui,
                                             Label::new(
                                                 RichText::new(&event.description)
                                                     .font(theme::regular(11.5))
@@ -4989,7 +4988,8 @@ impl RemindersApp {
             });
         }
         ui.add_space(3.0);
-        ui.add(
+        widgets::selectable_label(
+            ui,
             Label::new(
                 RichText::new(tr.events_subtitle)
                     .font(theme::regular(13.5))
@@ -5086,7 +5086,8 @@ impl RemindersApp {
                                         }
                                     }
                                     ui.vertical(|ui| {
-                                        ui.add(
+                                        widgets::selectable_label(
+                                            ui,
                                             Label::new(
                                                 RichText::new(&event.title)
                                                     .font(theme::semibold(14.0))
@@ -5103,21 +5104,26 @@ impl RemindersApp {
                                         let date_text = display_date
                                             .map(|d| tr.format_date_short_with(d, date_format))
                                             .unwrap_or_else(|| tr.every_year.to_string());
-                                        ui.label(
-                                            RichText::new(format!(
-                                                "{}  •  {}",
-                                                date_text,
-                                                tr.format_time_with(
-                                                    event.hour,
-                                                    event.minute,
-                                                    time_format
-                                                )
-                                            ))
-                                            .font(theme::regular(12.0))
-                                            .color(theme::p().accent_hover),
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(format!(
+                                                    "{}  •  {}",
+                                                    date_text,
+                                                    tr.format_time_with(
+                                                        event.hour,
+                                                        event.minute,
+                                                        time_format
+                                                    )
+                                                ))
+                                                .font(theme::regular(12.0))
+                                                .color(theme::p().accent_hover),
+                                            )
+                                            .wrap(),
                                         );
                                         if !event.description.is_empty() {
-                                            ui.add(
+                                            widgets::selectable_label(
+                                                ui,
                                                 Label::new(
                                                     RichText::new(&event.description)
                                                         .font(theme::regular(12.0))
@@ -5243,7 +5249,8 @@ impl RemindersApp {
             });
         }
         ui.add_space(3.0);
-        ui.add(
+        widgets::selectable_label(
+            ui,
             Label::new(
                 RichText::new(tr.history_subtitle)
                     .font(theme::regular(13.5))
@@ -5353,7 +5360,8 @@ impl RemindersApp {
                             .color(theme::p().text),
                     );
                     ui.add_space(4.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(tr.history_empty_body)
                                 .font(theme::regular(13.0))
@@ -5486,7 +5494,8 @@ impl RemindersApp {
                                             );
                                         });
                                         ui.add_space(6.0);
-                                        ui.add(
+                                        widgets::selectable_label(
+                                            ui,
                                             Label::new(
                                                 RichText::new(&record.title)
                                                     .font(theme::semibold(14.5))
@@ -5506,7 +5515,8 @@ impl RemindersApp {
                                         );
                                         if !record.body.trim().is_empty() {
                                             ui.add_space(5.0);
-                                            ui.add(
+                                            widgets::selectable_label(
+                                                ui,
                                                 Label::new(
                                                     RichText::new(&record.body)
                                                         .font(theme::regular(13.0))
@@ -5632,7 +5642,8 @@ impl RemindersApp {
                     .color(theme::p().text),
             );
             ui.add_space(2.0);
-            ui.add(
+            widgets::selectable_label(
+                ui,
                 Label::new(
                     RichText::new(tr.free_games_subtitle)
                         .font(theme::regular(13.5))
@@ -5681,7 +5692,8 @@ impl RemindersApp {
                         .color(theme::p().accent_hover),
                 );
                 ui.add_space(3.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.free_games_online_body)
                             .font(theme::regular(12.0))
@@ -5749,7 +5761,8 @@ impl RemindersApp {
                     }
                 });
                 ui.add_space(4.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(
                             tr.free_games_auto_note_for(fg_settings.check_interval_minutes),
@@ -5760,7 +5773,8 @@ impl RemindersApp {
                     .wrap(),
                 );
                 ui.add_space(2.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.free_games_sources_note)
                             .font(theme::regular(12.0))
@@ -5838,7 +5852,8 @@ impl RemindersApp {
                                         .color(theme::p().text),
                                 );
                                 ui.add_space(6.0);
-                                ui.add(
+                                widgets::selectable_label(
+                                    ui,
                                     Label::new(
                                         RichText::new(empty_body)
                                             .font(theme::regular(13.0))
@@ -5953,7 +5968,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(8.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.hero_body)
                             .font(theme::regular(14.0))
@@ -6016,7 +6032,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(description)
                             .font(theme::regular(13.5))
@@ -6110,7 +6127,8 @@ fn reminder_card_ui(
                                 vec2(title_width, 24.0),
                                 Layout::top_down(Align::Min),
                                 |ui| {
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(&reminder.title)
                                                 .font(theme::semibold(16.5))
@@ -6129,7 +6147,8 @@ fn reminder_card_ui(
 
                     if !reminder.notes.is_empty() {
                         ui.add_space(6.0);
-                        ui.add(
+                        widgets::selectable_label(
+                            ui,
                             Label::new(
                                 RichText::new(&reminder.notes)
                                     .font(theme::regular(13.5))
@@ -6402,7 +6421,8 @@ fn multi_event_card_ui(
                     });
                 });
                 ui.add_space(3.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(&event.title)
                             .font(theme::semibold(14.5))
@@ -6422,7 +6442,8 @@ fn multi_event_card_ui(
                 );
                 if !event.description.is_empty() {
                     ui.add_space(3.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(truncate_chars(&event.description, 150))
                                 .font(theme::regular(12.0))
@@ -6502,7 +6523,8 @@ fn multi_reminder_card_ui(
                     });
                 });
                 ui.add_space(3.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(&item.title)
                             .font(theme::semibold(14.5))
@@ -6520,7 +6542,8 @@ fn multi_reminder_card_ui(
                 }
                 if !item.body.is_empty() {
                     ui.add_space(3.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(truncate_chars(&item.body, 160))
                                 .font(theme::regular(12.0))
@@ -6531,7 +6554,8 @@ fn multi_reminder_card_ui(
                 }
                 if !item.notes.is_empty() {
                     ui.add_space(2.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(truncate_chars(&item.notes, 110))
                                 .font(theme::regular(11.5))
@@ -6558,30 +6582,28 @@ fn multi_reminder_card_ui(
                 }
                 ui.add_space(7.0);
                 ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(
-                            ui,
-                            &format!("✅  {}", tr.toast_done),
-                            ButtonKind::Success,
-                            30.0,
-                            12.0,
-                        )
-                        .clicked()
-                        {
-                            action = Some(PopupAction::DoneReminder(item.id));
-                        }
-                        if widgets::button_sized(
-                            ui,
-                            &format!("⏰  {}", tr.popup_reminder_open),
-                            ButtonKind::Secondary,
-                            30.0,
-                            12.0,
-                        )
-                        .clicked()
-                        {
-                            action = Some(PopupAction::OpenReminder(item.id));
-                        }
-                    });
+                    if widgets::button_sized(
+                        ui,
+                        &format!("⏰  {}", tr.popup_reminder_open),
+                        ButtonKind::Secondary,
+                        30.0,
+                        12.0,
+                    )
+                    .clicked()
+                    {
+                        action = Some(PopupAction::OpenReminder(item.id));
+                    }
+                    if widgets::button_sized(
+                        ui,
+                        &format!("✅  {}", tr.toast_done),
+                        ButtonKind::Success,
+                        30.0,
+                        12.0,
+                    )
+                    .clicked()
+                    {
+                        action = Some(PopupAction::DoneReminder(item.id));
+                    }
                 });
             });
         });
@@ -6640,7 +6662,8 @@ fn multi_free_game_card_ui(
                     });
                 });
                 ui.add_space(3.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(&game.title)
                             .font(theme::semibold(14.5))
@@ -6697,7 +6720,8 @@ fn multi_free_game_card_ui(
                 }
                 if !game.description.is_empty() {
                     ui.add_space(3.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(truncate_chars(&game.description, 150))
                                 .font(theme::regular(12.0))
@@ -7161,7 +7185,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.delete_body(&title))
                             .font(theme::regular(13.5))
@@ -7933,7 +7958,8 @@ impl RemindersApp {
                                 EventDateMode::OrthodoxEaster => tr.event_orthodox_easter_note,
                                 _ => tr.event_movable_desc,
                             };
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(description)
                                         .font(theme::regular(11.5))
@@ -8280,7 +8306,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.delete_event_body(&title))
                             .font(theme::regular(13.5))
@@ -8357,7 +8384,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.remove_pack_body(&pack_name, &count_text))
                             .font(theme::regular(13.5))
@@ -8421,7 +8449,8 @@ impl RemindersApp {
                         .color(theme::p().text),
                 );
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(tr.history_clear_body)
                             .font(theme::regular(13.5))
@@ -8506,9 +8535,10 @@ impl RemindersApp {
                         ..Default::default()
                     },
                 );
-                ui.add(Label::new(title_job).wrap());
+                widgets::selectable_label(ui, Label::new(title_job).wrap());
                 ui.add_space(6.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(body)
                             .font(theme::regular(13.5))
@@ -8584,7 +8614,8 @@ impl RemindersApp {
                             close = true;
                         }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(truncate_chars(&preview.title, 70))
                                         .font(theme::semibold(13.5))
@@ -8693,7 +8724,8 @@ impl RemindersApp {
                 );
                 if !event.description.is_empty() {
                     ui.add_space(8.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(&event.description)
                                 .font(theme::regular(14.0))
@@ -8816,7 +8848,8 @@ impl RemindersApp {
                     );
                 }
                 ui.add_space(8.0);
-                ui.add(
+                widgets::selectable_label(
+                    ui,
                     Label::new(
                         RichText::new(&item.body)
                             .font(theme::regular(14.0))
@@ -8826,7 +8859,8 @@ impl RemindersApp {
                 );
                 if !item.notes.is_empty() {
                     ui.add_space(8.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(&item.notes)
                                 .font(theme::regular(13.5))
@@ -8861,33 +8895,33 @@ impl RemindersApp {
                 }
                 ui.add_space(18.0);
                 ui.horizontal(|ui| {
+                    if widgets::button_sized(
+                        ui,
+                        &format!("⏰  {}", tr.popup_reminder_open),
+                        ButtonKind::Secondary,
+                        40.0,
+                        13.5,
+                    )
+                    .clicked()
+                    {
+                        open_reminder = true;
+                    }
+                    if widgets::button_sized(
+                        ui,
+                        &format!("✅  {}", tr.toast_done),
+                        ButtonKind::Success,
+                        40.0,
+                        13.5,
+                    )
+                    .clicked()
+                    {
+                        done = true;
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
                             .clicked()
                         {
                             close = true;
-                        }
-                        if widgets::button_sized(
-                            ui,
-                            &format!("✅  {}", tr.toast_done),
-                            ButtonKind::Success,
-                            40.0,
-                            13.5,
-                        )
-                        .clicked()
-                        {
-                            done = true;
-                        }
-                        if widgets::button_sized(
-                            ui,
-                            &format!("⏰  {}", tr.popup_reminder_open),
-                            ButtonKind::Secondary,
-                            40.0,
-                            13.5,
-                        )
-                        .clicked()
-                        {
-                            open_reminder = true;
                         }
                     });
                 });
@@ -9017,7 +9051,8 @@ impl RemindersApp {
                 }
                 if !game.description.is_empty() {
                     ui.add_space(8.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(&game.description)
                                 .font(theme::regular(14.0))
@@ -9498,7 +9533,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.notification_delivery_desc_platform())
                                                 .font(theme::regular(12.0))
@@ -9580,7 +9616,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.theme_desc)
                                                 .font(theme::regular(12.0))
@@ -9619,7 +9656,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.language_desc_platform())
                                                 .font(theme::regular(12.0))
@@ -9683,7 +9721,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.date_format_desc)
                                                 .font(theme::regular(12.0))
@@ -9714,7 +9753,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.time_format_desc)
                                                 .font(theme::regular(12.0))
@@ -9788,7 +9828,8 @@ impl RemindersApp {
                                 },
                             );
                             ui.add_space(6.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(tr.free_games_auto_note_for(check_interval))
                                         .font(theme::regular(12.0))
@@ -9810,7 +9851,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.free_games_check_interval_desc)
                                                 .font(theme::regular(12.0))
@@ -9848,7 +9890,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.free_games_platform_desc)
                                                 .font(theme::regular(12.0))
@@ -9886,7 +9929,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.free_games_stores_desc)
                                                 .font(theme::regular(12.0))
@@ -9921,7 +9965,8 @@ impl RemindersApp {
                             ui.add_space(18.0);
                             widgets::section_label(ui, tr.section_sounds);
                             ui.add_space(4.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(tr.sounds_desc_platform())
                                         .font(theme::regular(12.0))
@@ -9997,7 +10042,8 @@ impl RemindersApp {
                                         );
                                     });
                                     ui.add_space(4.0);
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.notification_volume_desc)
                                                 .font(theme::regular(11.5))
@@ -10116,7 +10162,8 @@ impl RemindersApp {
                                         });
                                     }
                                     ui.add_space(10.0);
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.sound_file_hint_platform())
                                                 .font(theme::regular(11.5))
@@ -10131,7 +10178,8 @@ impl RemindersApp {
                             ui.add_space(18.0);
                             widgets::section_label(ui, tr.section_notifications);
                             ui.add_space(4.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(tr.notifications_intro)
                                         .font(theme::regular(12.0))
@@ -10213,7 +10261,8 @@ impl RemindersApp {
                                             .font(theme::semibold(13.5))
                                             .color(theme::p().text),
                                     );
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.unsupported_intro)
                                                 .font(theme::regular(12.0))
@@ -10237,7 +10286,8 @@ impl RemindersApp {
                                 signal_icon.as_ref(),
                             );
                             ui.add_space(8.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(format!("💡  {}", tr.unsupported_use_instead))
                                         .font(theme::regular(12.0))
@@ -10247,7 +10297,8 @@ impl RemindersApp {
                             );
 
                             ui.add_space(8.0);
-                            ui.add(
+                            widgets::selectable_label(
+                                ui,
                                 Label::new(
                                     RichText::new(format!("🔒  {}", tr.credentials_note))
                                         .font(theme::regular(11.5))
@@ -10274,7 +10325,8 @@ impl RemindersApp {
                                             .color(theme::p().muted),
                                     );
                                     ui.add_space(3.0);
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(data_path.display().to_string())
                                                 .font(theme::medium(12.0))
@@ -10330,7 +10382,8 @@ impl RemindersApp {
                                         }
                                     });
                                     ui.add_space(4.0);
-                                    ui.add(
+                                    widgets::selectable_label(
+                                        ui,
                                         Label::new(
                                             RichText::new(tr.backup_hint_platform())
                                                 .font(theme::regular(12.0))
@@ -10662,14 +10715,15 @@ impl RemindersApp {
         if self.toasts.is_empty() {
             return;
         }
+        let tr = self.tr();
+        let mut dismiss: Option<usize> = None;
         egui::Area::new(Id::unique("toasts-area"))
             .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-22.0, -22.0))
             .order(Order::Foreground)
-            .interactable(false)
             .show(ctx, |ui| {
                 let max_toast = (ctx.content_rect().width() - 36.0).clamp(240.0, 440.0);
                 ui.set_max_width(max_toast);
-                for toast in &self.toasts {
+                for (index, toast) in self.toasts.iter().enumerate() {
                     let color = toast.kind.color();
                     let glyph = toast.kind.glyph();
                     egui::Frame::new()
@@ -10684,7 +10738,8 @@ impl RemindersApp {
                             color: theme::p().toast_shadow,
                         })
                         .show(ui, |ui| {
-                            ui.set_width((max_toast - 44.0).max(180.0));
+                            let content_width = (max_toast - 44.0).max(180.0);
+                            ui.set_width(content_width);
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 10.0;
                                 // Ícone desenhado manualmente para ficar sempre à esquerda,
@@ -10705,12 +10760,15 @@ impl RemindersApp {
                                     galley,
                                     color,
                                 );
-                                let text_width = ui.available_width().max(100.0);
+                                let close_size = 24.0;
+                                let text_width =
+                                    (ui.available_width() - close_size - 10.0).max(80.0);
                                 ui.allocate_ui_with_layout(
                                     vec2(text_width, 0.0),
                                     Layout::top_down(Align::Min),
                                     |ui| {
-                                        ui.add(
+                                        widgets::selectable_label(
+                                            ui,
                                             Label::new(
                                                 RichText::new(&toast.message)
                                                     .font(theme::medium(13.0))
@@ -10720,11 +10778,22 @@ impl RemindersApp {
                                         );
                                     },
                                 );
+                                if widgets::icon_button(ui, "×", ButtonKind::Ghost, close_size)
+                                    .on_hover_text(tr.close)
+                                    .clicked()
+                                {
+                                    dismiss = Some(index);
+                                }
                             });
                         });
                     ui.add_space(8.0);
                 }
             });
+        if let Some(index) = dismiss {
+            if index < self.toasts.len() {
+                self.toasts.remove(index);
+            }
+        }
     }
 }
 
@@ -10989,7 +11058,8 @@ fn free_game_card_ui(
                         });
                     });
                     ui.add_space(6.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(&game.title)
                                 .font(theme::semibold(16.0))
@@ -10999,7 +11069,8 @@ fn free_game_card_ui(
                     );
                     if !game.description.is_empty() {
                         ui.add_space(2.0);
-                        ui.add(
+                        widgets::selectable_label(
+                            ui,
                             Label::new(
                                 RichText::new(truncate_chars(&game.description, 220))
                                     .font(theme::regular(12.5))
@@ -11099,7 +11170,8 @@ fn setting_row_with_badge(
                                 );
                             }
                         });
-                        ui.add(
+                        widgets::selectable_label(
+                            ui,
                             Label::new(
                                 RichText::new(description)
                                     .font(theme::regular(12.0))
@@ -11135,7 +11207,8 @@ fn tutorial_heading(ui: &mut Ui, text: &str) {
 }
 
 fn tutorial_step(ui: &mut Ui, number: usize, text: &str) {
-    ui.add(
+    widgets::selectable_label(
+        ui,
         Label::new(
             RichText::new(format!("{number}.  {text}"))
                 .font(theme::regular(12.0))
@@ -11153,7 +11226,8 @@ fn tutorial_code(ui: &mut Ui, code: &str) {
         .stroke(Stroke::new(1.0, theme::p().border))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.add(
+            widgets::selectable_label(
+                ui,
                 Label::new(
                     RichText::new(code)
                         .font(theme::code(11.5))
@@ -11278,7 +11352,8 @@ fn remote_card(
                             .font(theme::semibold(13.5))
                             .color(theme::p().text),
                     );
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(description)
                                 .font(theme::regular(12.0))
@@ -11320,7 +11395,8 @@ fn remote_card(
                             Ok(()) => (tr.status_ok.to_string(), theme::p().success),
                             Err(err) => (tr.status_failed(err), theme::p().danger),
                         };
-                        ui.add(
+                        widgets::selectable_label(
+                            ui,
                             Label::new(RichText::new(text).font(theme::regular(12.0)).color(color))
                                 .wrap(),
                         );
@@ -11356,7 +11432,8 @@ fn unsupported_card(ui: &mut Ui, title: &str, body: &str, icon: Option<&TextureH
                             .color(theme::p().text),
                     );
                     ui.add_space(2.0);
-                    ui.add(
+                    widgets::selectable_label(
+                        ui,
                         Label::new(
                             RichText::new(body)
                                 .font(theme::regular(12.0))
