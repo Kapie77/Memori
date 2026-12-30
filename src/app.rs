@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, Local, NaiveDate, Utc};
@@ -167,6 +167,32 @@ enum EventDateMode {
     Hijri,
     ChineseLunar,
     Qingming,
+}
+
+impl EventDateMode {
+    const ALL: [EventDateMode; 8] = [
+        EventDateMode::Fixed,
+        EventDateMode::JulianFixed,
+        EventDateMode::Easter,
+        EventDateMode::OrthodoxEaster,
+        EventDateMode::NthWeekday,
+        EventDateMode::Hijri,
+        EventDateMode::ChineseLunar,
+        EventDateMode::Qingming,
+    ];
+}
+
+fn event_date_mode_label(tr: &Tr, mode: EventDateMode) -> &'static str {
+    match mode {
+        EventDateMode::Fixed => tr.event_date_mode_fixed_default,
+        EventDateMode::JulianFixed => tr.event_date_mode_julian,
+        EventDateMode::Easter => tr.event_date_mode_easter,
+        EventDateMode::OrthodoxEaster => tr.event_date_mode_orthodox_easter,
+        EventDateMode::NthWeekday => tr.event_date_mode_weekday,
+        EventDateMode::Hijri => tr.event_date_mode_hijri,
+        EventDateMode::ChineseLunar => tr.event_date_mode_chinese,
+        EventDateMode::Qingming => tr.event_date_mode_qingming,
+    }
 }
 
 struct EventEditorState {
@@ -789,6 +815,7 @@ pub struct RemindersApp {
     android_dialog: Option<AndroidDialogState>,
     mobile_menu_open: bool,
     now: DateTime<Utc>,
+    tick_wake: Arc<(Mutex<Duration>, Condvar)>,
     autostart_enabled: bool,
     notifier: Notifier,
     tray: Option<TrayHandle>,
@@ -1132,12 +1159,21 @@ impl RemindersApp {
         let builtin_packs = calendar::builtin_packs(store.settings.language);
 
         // Thread que "acorda" a lógica periodicamente, mesmo com a janela escondida.
+        let tick_wake = Arc::new((Mutex::new(Duration::from_secs(5)), Condvar::new()));
         {
             let ctx = ctx.clone();
+            let tick_wake = Arc::clone(&tick_wake);
             std::thread::Builder::new()
                 .name("reminders-tick".to_string())
                 .spawn(move || loop {
-                    std::thread::sleep(Duration::from_secs(5));
+                    {
+                        let (lock, cvar) = &*tick_wake;
+                        let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                        let duration = *guard;
+                        let _ = cvar
+                            .wait_timeout(guard, duration)
+                            .unwrap_or_else(|e| e.into_inner());
+                    }
                     ctx.request_repaint();
                 })
                 .ok();
@@ -1217,6 +1253,7 @@ impl RemindersApp {
             android_dialog: None,
             mobile_menu_open: false,
             now: Utc::now(),
+            tick_wake,
             autostart_enabled,
             notifier,
             tray,
@@ -1293,12 +1330,53 @@ impl RemindersApp {
         }
         #[cfg(target_os = "android")]
         crate::background::reschedule(&self.store);
+        self.sync_tick_interval(Utc::now());
+    }
+
+    fn next_tick_interval(&self, now: DateTime<Utc>) -> Duration {
+        const FAST: Duration = Duration::from_millis(250);
+        const SLOW: Duration = Duration::from_secs(5);
+        let horizon = ChronoDuration::seconds(10);
+        let imminent = self.store.reminders.iter().any(|reminder| {
+            if !reminder.active || reminder.is_completed() {
+                return false;
+            }
+            let due = reminder.next_due();
+            if due <= now && reminder.notified == 0 {
+                return true;
+            }
+            if due > now && due - now <= horizon {
+                return true;
+            }
+            match reminder.next_notification_at {
+                Some(at) => at <= now || at - now <= horizon,
+                None => false,
+            }
+        });
+        if imminent {
+            FAST
+        } else {
+            SLOW
+        }
+    }
+
+    fn sync_tick_interval(&self, now: DateTime<Utc>) -> Duration {
+        let interval = self.next_tick_interval(now);
+        let (lock, cvar) = &*self.tick_wake;
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        if *guard != interval {
+            *guard = interval;
+            cvar.notify_all();
+        }
+        interval
     }
 
     fn dialog_open(&self) -> bool {
         if self.image_preview.is_some()
             || self.free_games_online_open
             || self.calendar_export_picker
+            || self.pending_import.is_some()
+            || self.pending_event_import.is_some()
         {
             return true;
         }
@@ -2758,6 +2836,10 @@ impl RemindersApp {
     // ----- backups ------------------------------------------------------------
 
     fn begin_export(&mut self, scope: storage::BackupScope) {
+        if matches!(scope, storage::BackupScope::Calendar) {
+            self.open_calendar_export_picker();
+            return;
+        }
         let tr = self.tr();
         let has_items = match scope {
             storage::BackupScope::Everything => {
@@ -3265,7 +3347,8 @@ impl eframe::App for RemindersApp {
         self.process_calendar_due(ctx);
         self.sync_notification_indicators(ctx);
         self.expire_toasts();
-        ctx.request_repaint_after(Duration::from_secs(5));
+        let tick_interval = self.sync_tick_interval(self.now);
+        ctx.request_repaint_after(tick_interval);
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut Frame) {
@@ -5804,8 +5887,8 @@ impl RemindersApp {
             }
             if widgets::button_sized(
                 ui,
-                &format!("🌐  {}", tr.free_games_online_button),
-                ButtonKind::Secondary,
+                &format!("🌐  {}", tr.free_games_online_title),
+                ButtonKind::Primary,
                 38.0,
                 13.0,
             )
@@ -5830,47 +5913,26 @@ impl RemindersApp {
                 );
             }
         };
-        if is_mobile_ui(ctx) {
-            ui.label(
-                RichText::new(tr.free_games_title)
-                    .font(theme::bold(25.0))
-                    .color(theme::p().text),
-            );
-            ui.add_space(2.0);
-            widgets::selectable_label(
-                ui,
-                Label::new(
-                    RichText::new(tr.free_games_subtitle)
-                        .font(theme::regular(13.5))
-                        .color(theme::p().muted),
-                )
-                .wrap(),
-            );
-            ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                free_games_header_controls(ui)
-            });
-        } else {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new(tr.free_games_title)
-                            .font(theme::bold(25.0))
-                            .color(theme::p().text),
-                    );
-                    ui.add_space(2.0);
-                    ui.label(
-                        RichText::new(tr.free_games_subtitle)
-                            .font(theme::regular(13.5))
-                            .color(theme::p().muted),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    free_games_header_controls(ui)
-                });
-            });
-        }
+        ui.label(
+            RichText::new(tr.free_games_title)
+                .font(theme::bold(25.0))
+                .color(theme::p().text),
+        );
+        ui.add_space(2.0);
+        widgets::selectable_label(
+            ui,
+            Label::new(
+                RichText::new(tr.free_games_subtitle)
+                    .font(theme::regular(13.5))
+                    .color(theme::p().muted),
+            )
+            .wrap(),
+        );
+        ui.add_space(10.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+            free_games_header_controls(ui)
+        });
 
         if open_online {
             self.free_games_online_open = true;
@@ -7079,16 +7141,21 @@ impl RemindersApp {
                                     58.0,
                                     1..=9999,
                                 );
-                                let mut unit = editor.interval_unit;
-                                let mut options: Vec<(IntervalUnit, &'static str)> =
-                                    IntervalUnit::ALL
-                                        .iter()
-                                        .map(|u| (*u, tr.interval_button(*u)))
-                                        .collect();
-                                if widgets::segmented(ui, &options, &mut unit) {
-                                    editor.interval_unit = unit;
-                                }
-                                options.clear();
+                                egui::ComboBox::from_id_salt(("interval-unit", editor.session))
+                                    .selected_text(
+                                        RichText::new(tr.interval_button(editor.interval_unit))
+                                            .color(theme::p().text),
+                                    )
+                                    .width(130.0)
+                                    .show_ui(ui, |ui| {
+                                        for unit in IntervalUnit::ALL {
+                                            ui.selectable_value(
+                                                &mut editor.interval_unit,
+                                                unit,
+                                                tr.interval_button(unit),
+                                            );
+                                        }
+                                    });
                             });
 
                             // Prévia do próximo aviso
@@ -7772,27 +7839,23 @@ impl RemindersApp {
                         ui.add_space(14.0);
                         modal_label(ui, tr.label_event_date);
                         ui.add_space(6.0);
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                            for (mode, label) in [
-                                (EventDateMode::Fixed, tr.event_date_mode_fixed),
-                                (EventDateMode::JulianFixed, tr.event_date_mode_julian),
-                                (EventDateMode::Easter, tr.event_date_mode_easter),
-                                (
-                                    EventDateMode::OrthodoxEaster,
-                                    tr.event_date_mode_orthodox_easter,
-                                ),
-                                (EventDateMode::NthWeekday, tr.event_date_mode_weekday),
-                                (EventDateMode::Hijri, tr.event_date_mode_hijri),
-                                (EventDateMode::ChineseLunar, tr.event_date_mode_chinese),
-                                (EventDateMode::Qingming, tr.event_date_mode_qingming),
-                            ] {
-                                if widgets::selectable_chip(ui, label, editor.date_mode == mode)
-                                    .clicked()
-                                {
-                                    editor.date_mode = mode;
-                                }
-                            }
+                        ui.scope(|ui| {
+                            ui.spacing_mut().interact_size.y = 38.0;
+                            egui::ComboBox::from_id_salt(("event-date-mode", editor.session))
+                                .selected_text(
+                                    RichText::new(event_date_mode_label(tr, editor.date_mode))
+                                        .color(theme::p().text),
+                                )
+                                .width(280.0)
+                                .show_ui(ui, |ui| {
+                                    for mode in EventDateMode::ALL {
+                                        ui.selectable_value(
+                                            &mut editor.date_mode,
+                                            mode,
+                                            event_date_mode_label(tr, mode),
+                                        );
+                                    }
+                                });
                         });
                         ui.add_space(8.0);
                         match editor.date_mode {
@@ -8961,7 +9024,7 @@ impl RemindersApp {
                 ui.set_width(fit.x.max(300.0));
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Secondary, 34.0, 12.5)
+                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
                             .clicked()
                         {
                             close = true;
@@ -10789,7 +10852,7 @@ impl RemindersApp {
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Secondary, 40.0, 13.5)
+                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
                             .clicked()
                         {
                             close = true;
@@ -10919,11 +10982,9 @@ impl RemindersApp {
             }
         }
         if let Some(scope) = do_export {
-            self.settings_open = false;
             self.begin_export(scope);
         }
         if let Some(scope) = do_import {
-            self.settings_open = false;
             self.begin_import(scope);
         }
         if open_repo {
@@ -11102,53 +11163,75 @@ impl RemindersApp {
                             color: theme::p().toast_shadow,
                         })
                         .show(ui, |ui| {
-                            let content_width = (max_toast - 44.0).max(180.0);
-                            ui.set_width(content_width);
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 10.0;
-                                // Ícone desenhado manualmente para ficar sempre à esquerda,
-                                // alinhado com a primeira linha do texto.
-                                let (icon_rect, _) =
-                                    ui.allocate_exact_size(Vec2::new(18.0, 20.0), Sense::hover());
-                                let painter = ui.painter().clone();
-                                let galley = painter.layout_no_wrap(
-                                    glyph.to_string(),
-                                    theme::semibold(15.0),
-                                    color,
-                                );
-                                painter.galley(
-                                    pos2(
-                                        icon_rect.center().x - galley.size().x / 2.0,
-                                        icon_rect.center().y - galley.size().y / 2.0,
-                                    ),
-                                    galley,
-                                    color,
-                                );
-                                let close_size = 24.0;
-                                let text_width =
-                                    (ui.available_width() - close_size - 10.0).max(80.0);
-                                ui.allocate_ui_with_layout(
-                                    vec2(text_width, 0.0),
-                                    Layout::top_down(Align::Min),
+                            let content_width = (max_toast - 28.0).max(180.0);
+                            let icon_size = 18.0;
+                            let close_size = 24.0;
+                            let gap = 10.0;
+                            let text_width =
+                                (content_width - icon_size - close_size - gap * 2.0).max(80.0);
+                            let text_color = theme::p().text;
+                            let painter = ui.painter().clone();
+                            let text_galley = painter.layout(
+                                toast.message.clone(),
+                                theme::medium(13.0),
+                                text_color,
+                                text_width,
+                            );
+                            let text_size = text_galley.size();
+                            let row_height = text_size.y.max(close_size).max(icon_size);
+                            let (row_rect, _) = ui.allocate_exact_size(
+                                vec2(content_width, row_height),
+                                Sense::hover(),
+                            );
+
+                            // Ícone centralizado verticalmente na linha inteira.
+                            let icon_rect = Rect::from_center_size(
+                                pos2(row_rect.left() + icon_size / 2.0, row_rect.center().y),
+                                Vec2::splat(icon_size),
+                            );
+                            let icon_galley = painter.layout_no_wrap(
+                                glyph.to_string(),
+                                theme::semibold(15.0),
+                                color,
+                            );
+                            painter.galley(
+                                pos2(
+                                    icon_rect.center().x - icon_galley.size().x / 2.0,
+                                    icon_rect.center().y - icon_galley.size().y / 2.0,
+                                ),
+                                icon_galley,
+                                color,
+                            );
+
+                            // Texto com largura medida, centralizado verticalmente.
+                            let text_pos = pos2(
+                                icon_rect.right() + gap,
+                                row_rect.center().y - text_size.y / 2.0,
+                            );
+                            painter.galley(text_pos, text_galley, text_color);
+
+                            // Botão fechar centralizado verticalmente à direita.
+                            let close_rect = Rect::from_center_size(
+                                pos2(row_rect.right() - close_size / 2.0, row_rect.center().y),
+                                Vec2::splat(close_size),
+                            );
+                            let close_response = ui
+                                .scope_builder(
+                                    egui::UiBuilder::new()
+                                        .id_salt(("toast-close", index))
+                                        .max_rect(close_rect)
+                                        .layout(Layout::centered_and_justified(
+                                            egui::Direction::TopDown,
+                                        )),
                                     |ui| {
-                                        widgets::selectable_label(
-                                            ui,
-                                            Label::new(
-                                                RichText::new(&toast.message)
-                                                    .font(theme::medium(13.0))
-                                                    .color(theme::p().text),
-                                            )
-                                            .wrap(),
-                                        );
+                                        widgets::icon_button(ui, "×", ButtonKind::Ghost, close_size)
                                     },
-                                );
-                                if widgets::icon_button(ui, "×", ButtonKind::Ghost, close_size)
-                                    .on_hover_text(tr.close)
-                                    .clicked()
-                                {
-                                    dismiss = Some(index);
-                                }
-                            });
+                                )
+                                .inner
+                                .on_hover_text(tr.close);
+                            if close_response.clicked() {
+                                dismiss = Some(index);
+                            }
                         });
                     ui.add_space(8.0);
                 }

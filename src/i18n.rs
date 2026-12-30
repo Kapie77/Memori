@@ -46,6 +46,7 @@ impl Language {
 
 #[derive(Clone, Copy)]
 enum TimeUnit {
+    Second,
     Minute,
     Hour,
     Day,
@@ -254,6 +255,8 @@ impl Tr {
     fn unit_word(&self, unit: TimeUnit, n: u32) -> &'static str {
         let one = n == 1;
         match (self.lang, unit, one) {
+            (Language::En, TimeUnit::Second, true) => "second",
+            (Language::En, TimeUnit::Second, false) => "seconds",
             (Language::En, TimeUnit::Minute, true) => "minute",
             (Language::En, TimeUnit::Minute, false) => "minutes",
             (Language::En, TimeUnit::Hour, true) => "hour",
@@ -262,6 +265,8 @@ impl Tr {
             (Language::En, TimeUnit::Day, false) => "days",
             (Language::En, TimeUnit::Month, true) => "month",
             (Language::En, TimeUnit::Month, false) => "months",
+            (Language::PtBr, TimeUnit::Second, true) => "segundo",
+            (Language::PtBr, TimeUnit::Second, false) => "segundos",
             (Language::PtBr, TimeUnit::Minute, true) => "minuto",
             (Language::PtBr, TimeUnit::Minute, false) => "minutos",
             (Language::PtBr, TimeUnit::Hour, true) => "hora",
@@ -270,6 +275,8 @@ impl Tr {
             (Language::PtBr, TimeUnit::Day, false) => "dias",
             (Language::PtBr, TimeUnit::Month, true) => "mês",
             (Language::PtBr, TimeUnit::Month, false) => "meses",
+            (Language::Es, TimeUnit::Second, true) => "segundo",
+            (Language::Es, TimeUnit::Second, false) => "segundos",
             (Language::Es, TimeUnit::Minute, true) => "minuto",
             (Language::Es, TimeUnit::Minute, false) => "minutos",
             (Language::Es, TimeUnit::Hour, true) => "hora",
@@ -278,14 +285,19 @@ impl Tr {
             (Language::Es, TimeUnit::Day, false) => "días",
             (Language::Es, TimeUnit::Month, true) => "mes",
             (Language::Es, TimeUnit::Month, false) => "meses",
+            (Language::Ru, TimeUnit::Second, _) => ru_plural(n, "секунда", "секунды", "секунд"),
             (Language::Ru, TimeUnit::Minute, _) => ru_plural(n, "минута", "минуты", "минут"),
             (Language::Ru, TimeUnit::Hour, _) => ru_plural(n, "час", "часа", "часов"),
             (Language::Ru, TimeUnit::Day, _) => ru_plural(n, "день", "дня", "дней"),
             (Language::Ru, TimeUnit::Month, _) => ru_plural(n, "месяц", "месяца", "месяцев"),
+            (Language::Zh, TimeUnit::Second, _) => "秒",
             (Language::Zh, TimeUnit::Minute, _) => "分钟",
             (Language::Zh, TimeUnit::Hour, _) => "小时",
             (Language::Zh, TimeUnit::Day, _) => "天",
             (Language::Zh, TimeUnit::Month, _) => "个月",
+            (Language::Ar, TimeUnit::Second, _) => {
+                ar_plural(n, "ثانية", "ثانيتان", "ثوانٍ", "ثانية")
+            }
             (Language::Ar, TimeUnit::Minute, _) => {
                 ar_plural(n, "دقيقة", "دقيقتان", "دقائق", "دقيقة")
             }
@@ -307,6 +319,12 @@ impl Tr {
     pub fn interval_word(&self, unit: IntervalUnit, n: u32) -> &'static str {
         let one = n == 1;
         match (self.lang, unit, one) {
+            (Language::En, IntervalUnit::Seconds, true) => "second",
+            (Language::En, IntervalUnit::Seconds, false) => "seconds",
+            (Language::En, IntervalUnit::Minutes, true) => "minute",
+            (Language::En, IntervalUnit::Minutes, false) => "minutes",
+            (Language::En, IntervalUnit::Hours, true) => "hour",
+            (Language::En, IntervalUnit::Hours, false) => "hours",
             (Language::En, IntervalUnit::Days, true) => "day",
             (Language::En, IntervalUnit::Days, false) => "days",
             (Language::En, IntervalUnit::Weeks, true) => "week",
@@ -315,6 +333,12 @@ impl Tr {
             (Language::En, IntervalUnit::Months, false) => "months",
             (Language::En, IntervalUnit::Years, true) => "year",
             (Language::En, IntervalUnit::Years, false) => "years",
+            (Language::PtBr, IntervalUnit::Seconds, true) => "segundo",
+            (Language::PtBr, IntervalUnit::Seconds, false) => "segundos",
+            (Language::PtBr, IntervalUnit::Minutes, true) => "minuto",
+            (Language::PtBr, IntervalUnit::Minutes, false) => "minutos",
+            (Language::PtBr, IntervalUnit::Hours, true) => "hora",
+            (Language::PtBr, IntervalUnit::Hours, false) => "horas",
             (Language::PtBr, IntervalUnit::Days, true) => "dia",
             (Language::PtBr, IntervalUnit::Days, false) => "dias",
             (Language::PtBr, IntervalUnit::Weeks, true) => "semana",
@@ -323,6 +347,12 @@ impl Tr {
             (Language::PtBr, IntervalUnit::Months, false) => "meses",
             (Language::PtBr, IntervalUnit::Years, true) => "ano",
             (Language::PtBr, IntervalUnit::Years, false) => "anos",
+            (Language::Es, IntervalUnit::Seconds, true) => "segundo",
+            (Language::Es, IntervalUnit::Seconds, false) => "segundos",
+            (Language::Es, IntervalUnit::Minutes, true) => "minuto",
+            (Language::Es, IntervalUnit::Minutes, false) => "minutos",
+            (Language::Es, IntervalUnit::Hours, true) => "hora",
+            (Language::Es, IntervalUnit::Hours, false) => "horas",
             (Language::Es, IntervalUnit::Days, true) => "día",
             (Language::Es, IntervalUnit::Days, false) => "días",
             (Language::Es, IntervalUnit::Weeks, true) => "semana",
@@ -331,14 +361,31 @@ impl Tr {
             (Language::Es, IntervalUnit::Months, false) => "meses",
             (Language::Es, IntervalUnit::Years, true) => "año",
             (Language::Es, IntervalUnit::Years, false) => "años",
+            (Language::Ru, IntervalUnit::Seconds, _) => {
+                ru_plural(n, "секунда", "секунды", "секунд")
+            }
+            (Language::Ru, IntervalUnit::Minutes, _) => ru_plural(n, "минута", "минуты", "минут"),
+            (Language::Ru, IntervalUnit::Hours, _) => ru_plural(n, "час", "часа", "часов"),
             (Language::Ru, IntervalUnit::Days, _) => ru_plural(n, "день", "дня", "дней"),
             (Language::Ru, IntervalUnit::Weeks, _) => ru_plural(n, "неделя", "недели", "недель"),
             (Language::Ru, IntervalUnit::Months, _) => ru_plural(n, "месяц", "месяца", "месяцев"),
             (Language::Ru, IntervalUnit::Years, _) => ru_plural(n, "год", "года", "лет"),
+            (Language::Zh, IntervalUnit::Seconds, _) => "秒",
+            (Language::Zh, IntervalUnit::Minutes, _) => "分钟",
+            (Language::Zh, IntervalUnit::Hours, _) => "小时",
             (Language::Zh, IntervalUnit::Days, _) => "天",
             (Language::Zh, IntervalUnit::Weeks, _) => "周",
             (Language::Zh, IntervalUnit::Months, _) => "个月",
             (Language::Zh, IntervalUnit::Years, _) => "年",
+            (Language::Ar, IntervalUnit::Seconds, _) => {
+                ar_plural(n, "ثانية", "ثانيتان", "ثوانٍ", "ثانية")
+            }
+            (Language::Ar, IntervalUnit::Minutes, _) => {
+                ar_plural(n, "دقيقة", "دقيقتان", "دقائق", "دقيقة")
+            }
+            (Language::Ar, IntervalUnit::Hours, _) => {
+                ar_plural(n, "ساعة", "ساعتان", "ساعات", "ساعة")
+            }
             (Language::Ar, IntervalUnit::Days, _) => ar_plural(n, "يوم", "يومان", "أيام", "يوماً"),
             (Language::Ar, IntervalUnit::Weeks, _) => {
                 ar_plural(n, "أسبوع", "أسبوعان", "أسابيع", "أسبوعاً")
@@ -350,6 +397,18 @@ impl Tr {
 
     pub fn interval_button(&self, unit: IntervalUnit) -> &'static str {
         match (self.lang, unit) {
+            (Language::En, IntervalUnit::Seconds) => "Seconds",
+            (Language::Ru, IntervalUnit::Seconds) => "Секунды",
+            (Language::Zh, IntervalUnit::Seconds) => "秒",
+            (Language::Ar, IntervalUnit::Seconds) => "ثوانٍ",
+            (Language::En, IntervalUnit::Minutes) => "Minutes",
+            (Language::Ru, IntervalUnit::Minutes) => "Минуты",
+            (Language::Zh, IntervalUnit::Minutes) => "分钟",
+            (Language::Ar, IntervalUnit::Minutes) => "دقائق",
+            (Language::En, IntervalUnit::Hours) => "Hours",
+            (Language::Ru, IntervalUnit::Hours) => "Часы",
+            (Language::Zh, IntervalUnit::Hours) => "小时",
+            (Language::Ar, IntervalUnit::Hours) => "ساعات",
             (Language::En, IntervalUnit::Days) => "Days",
             (Language::Ru, IntervalUnit::Days) => "Дни",
             (Language::Zh, IntervalUnit::Days) => "天",
@@ -366,10 +425,16 @@ impl Tr {
             (Language::Ru, IntervalUnit::Years) => "Годы",
             (Language::Zh, IntervalUnit::Years) => "年",
             (Language::Ar, IntervalUnit::Years) => "سنين",
+            (Language::PtBr, IntervalUnit::Seconds) => "Segundos",
+            (Language::PtBr, IntervalUnit::Minutes) => "Minutos",
+            (Language::PtBr, IntervalUnit::Hours) => "Horas",
             (Language::PtBr, IntervalUnit::Days) => "Dias",
             (Language::PtBr, IntervalUnit::Weeks) => "Semanas",
             (Language::PtBr, IntervalUnit::Months) => "Meses",
             (Language::PtBr, IntervalUnit::Years) => "Anos",
+            (Language::Es, IntervalUnit::Seconds) => "Segundos",
+            (Language::Es, IntervalUnit::Minutes) => "Minutos",
+            (Language::Es, IntervalUnit::Hours) => "Horas",
             (Language::Es, IntervalUnit::Days) => "Días",
             (Language::Es, IntervalUnit::Weeks) => "Semanas",
             (Language::Es, IntervalUnit::Months) => "Meses",
@@ -381,6 +446,9 @@ impl Tr {
         let n = n.max(1);
         match self.lang {
             Language::Ru if n == 1 => match unit {
+                IntervalUnit::Seconds => "каждую секунду".to_string(),
+                IntervalUnit::Minutes => "каждую минуту".to_string(),
+                IntervalUnit::Hours => "каждый час".to_string(),
                 IntervalUnit::Days => "каждый день".to_string(),
                 IntervalUnit::Weeks => "каждую неделю".to_string(),
                 IntervalUnit::Months => "каждый месяц".to_string(),
@@ -388,12 +456,18 @@ impl Tr {
             },
             Language::Ru => format!("каждые {n} {}", self.interval_word(unit, n)),
             Language::Ar if n == 1 => match unit {
+                IntervalUnit::Seconds => "كل ثانية".to_string(),
+                IntervalUnit::Minutes => "كل دقيقة".to_string(),
+                IntervalUnit::Hours => "كل ساعة".to_string(),
                 IntervalUnit::Days => "كل يوم".to_string(),
                 IntervalUnit::Weeks => "كل أسبوع".to_string(),
                 IntervalUnit::Months => "كل شهر".to_string(),
                 IntervalUnit::Years => "كل سنة".to_string(),
             },
             Language::Ar if n == 2 => match unit {
+                IntervalUnit::Seconds => "كل ثانيتين".to_string(),
+                IntervalUnit::Minutes => "كل دقيقتين".to_string(),
+                IntervalUnit::Hours => "كل ساعتين".to_string(),
                 IntervalUnit::Days => "كل يومين".to_string(),
                 IntervalUnit::Weeks => "كل أسبوعين".to_string(),
                 IntervalUnit::Months => "كل شهرين".to_string(),
@@ -426,8 +500,11 @@ impl Tr {
     /// Ex.: "5 months and 12 days", "3 days and 4 hours".
     pub fn humanize_span(&self, from: DateTime<Utc>, to: DateTime<Utc>) -> String {
         let diff = to - from;
-        if diff.num_minutes() < 1 {
+        if diff.num_seconds() <= 0 {
             return self.less_than_minute.to_string();
+        }
+        if diff.num_minutes() < 1 {
+            return self.plural(diff.num_seconds() as u32, TimeUnit::Second);
         }
 
         let mut months = 0u32;
@@ -510,7 +587,12 @@ impl Tr {
         if hours >= 1 {
             self.plural(hours as u32, TimeUnit::Hour)
         } else {
-            self.few_minutes.to_string()
+            let minutes = diff.num_minutes();
+            if minutes >= 1 {
+                self.plural(minutes as u32, TimeUnit::Minute)
+            } else {
+                self.plural(diff.num_seconds().max(1) as u32, TimeUnit::Second)
+            }
         }
     }
 
@@ -558,6 +640,27 @@ impl Tr {
                 "{} {hours} {}",
                 self.in_cap,
                 ar_plural(hours, "ساعة", "ساعتان", "ساعات", "ساعة")
+            ),
+        }
+    }
+
+    pub fn status_in_seconds(&self, seconds: i64) -> String {
+        let seconds = seconds.max(1) as u32;
+        match self.lang {
+            Language::En | Language::PtBr | Language::Es => {
+                format!("{} {seconds} s", self.in_cap)
+            }
+            Language::Ru => format!(
+                "{} {seconds} {}",
+                self.in_cap,
+                ru_plural(seconds, "секунда", "секунды", "секунд")
+            ),
+            Language::Zh => format!("{} {seconds} 秒", self.in_cap),
+            Language::Ar if seconds == 2 => format!("{} ثانيتين", self.in_cap),
+            Language::Ar => format!(
+                "{} {seconds} {}",
+                self.in_cap,
+                ar_plural(seconds, "ثانية", "ثانيتين", "ثوانٍ", "ثانية")
             ),
         }
     }
@@ -2919,7 +3022,6 @@ define_tr! {
     in_cap: "In", "Em", "En", "Через", "还有", "بعد";
     and_word: "and", "e", "y", "и", "和", "و";
     less_than_minute: "less than 1 minute", "menos de 1 minuto", "menos de 1 minuto", "менее 1 минуты", "不到1分钟", "أقل من 1 دقيقة";
-    few_minutes: "a few minutes", "poucos minutos", "pocos minutos", "несколько минут", "几分钟", "بضع دقائق";
 
     // ----- Notificações / bandeja / toasts -----
     tray_open: "Open Memori", "Abrir Memori", "Abrir Memori", "Открыть Memori", "打开 Memori", "فتح Memori";
@@ -3000,7 +3102,7 @@ define_tr! {
     event_image_choose: "Choose image...", "Escolher imagem...", "Elegir imagen...", "Выберите изображение...", "选择图像...", "اختر الصورة...";
     event_image_remove: "Remove image", "Remover imagem", "Quitar imagen", "Удалить изображение", "删除图像", "إزالة الصورة";
     event_image_hint: "PNG or JPEG. Large images are resized automatically.", "PNG ou JPEG. Imagens grandes são redimensionadas automaticamente.", "PNG o JPEG. Las imágenes grandes se redimensionan automáticamente.", "PNG или JPEG. Размер больших изображений изменяется автоматически.", "PNG 或 JPEG。大图像会自动调整大小。", "PNG أو JPEG. يتم تغيير حجم الصور الكبيرة تلقائيًا.";
-    event_date_mode_fixed: "Fixed date", "Data fixa", "Fecha fija", "Фиксированная дата", "固定日期", "تاريخ ثابت";
+    event_date_mode_fixed_default: "Fixed date (default)", "Data fixa (padrão)", "Fecha fija (predeterminada)", "Фиксированная дата (по умолчанию)", "固定日期（默认）", "تاريخ ثابت (افتراضي)";
     event_date_mode_easter: "Based on Easter", "Baseada na Páscoa", "Basada en Pascua", "На основе Пасхи", "以复活节为基础", "على أساس عيد الفصح";
     event_date_mode_orthodox_easter: "Based on Orthodox Easter", "Baseada na Páscoa ortodoxa", "Basada en la Pascua ortodoxa", "На основе православной Пасхи", "以东正教复活节为基础", "على أساس عيد الفصح الأرثوذكسي";
     event_date_mode_julian: "Julian calendar (fixed)", "Calendário juliano (fixa)", "Calendario juliano (fija)", "Юлианский календарь (фиксированный)", "儒略历（固定）", "التقويم اليولياني (ثابت)";
@@ -3293,7 +3395,6 @@ define_tr! {
     free_games_coming_soon: "Coming soon", "Em breve", "Próximamente", "Скоро", "即将推出", "قريباً";
     free_games_online_title: "Online feature", "Recurso online", "Función en línea", "Онлайн-функция", "在线功能", "ميزة عبر الإنترنت";
     free_games_online_body: "Free Games works online: it needs an internet connection to check the GamerPower, Epic Games Store and Lenovo Game Key Drops feeds and to load game images. While Memori is running, offers are checked automatically at the interval set in Settings, and new offers that match your platform and store filters appear here and can trigger notifications.", "Jogos Grátis funciona online: precisa de conexão com a internet para consultar as fontes do GamerPower, da Epic Games Store e dos Game Key Drops da Lenovo e carregar as imagens dos jogos. Enquanto o Memori estiver rodando, as ofertas são verificadas automaticamente no intervalo definido nas Configurações, e as novas ofertas que correspondem aos filtros de plataforma e loja aparecem aqui e podem gerar notificações.", "Juegos Gratis funciona en línea: necesita conexión a internet para consultar las fuentes de GamerPower, Epic Games Store y los Game Key Drops de Lenovo y cargar las imágenes de los juegos. Mientras Memori está abierto, las ofertas se comprueban automáticamente en el intervalo definido en Configuración, y las nuevas ofertas que coinciden con tus filtros de plataforma y tienda aparecen aquí y pueden generar notificaciones.", "Бесплатные игры работают онлайн: для проверки каналов GamerPower, Epic Games Store и Lenovo Game Key Drops, а также для загрузки изображений игры требуется подключение к Интернету. Пока Memori работает, предложения проверяются автоматически с интервалом, установленным в настройках, а новые предложения, соответствующие фильтрам вашей платформы и магазина, появляются здесь и могут вызывать уведомления.", "Free Games 在线运行：它需要互联网连接来检查 GamerPower、Epic Games Store 和 Lenovo Game Key Drops 源并加载游戏图像。当 Memori 运行时，会按照“设置”中设置的时间间隔自动检查优惠，并且与您的平台和商店过滤器相匹配的新优惠会出现在此处并可以触发通知。", "تعمل الألعاب المجانية عبر الإنترنت: فهي تحتاج إلى اتصال بالإنترنت للتحقق من خلاصات GamerPower وEpic Games Store وLenovo Game Key Drops ولتحميل صور اللعبة. أثناء تشغيل Memori، يتم فحص العروض تلقائيًا على فترات زمنية محددة في الإعدادات، وتظهر هنا العروض الجديدة التي تتوافق مع النظام الأساسي الخاص بك ومرشحات المتجر ويمكن أن تؤدي إلى تشغيل الإشعارات.";
-    free_games_online_button: "Online", "Online", "En l?nea", "??????", "??", "??? ????????";
     free_games_no_match_title: "No offers match your filters", "Nenhuma oferta corresponde aos seus filtros", "Ninguna oferta coincide con tus filtros", "Нет предложений, соответствующих вашим фильтрам.", "没有符合您筛选条件的优惠", "لا توجد عروض تتطابق مع عوامل التصفية الخاصة بك";
     free_games_no_match_body: "Change the platform or store filters in Settings to see more offers.", "Altere os filtros de plataforma ou loja nas Configurações para ver mais ofertas.", "Cambia los filtros de plataforma o tienda en Configuración para ver más ofertas.", "Измените фильтры платформы или магазина в настройках, чтобы увидеть больше предложений.", "在“设置”中更改平台或商店过滤器以查看更多优惠。", "قم بتغيير النظام الأساسي أو عوامل تصفية المتجر في الإعدادات لرؤية المزيد من العروض.";
     free_games_filters_active: "Filters active", "Filtros ativos", "Filtros activos", "Фильтры активны", "已启用筛选", "الفلاتر مفعّلة";
@@ -3521,6 +3622,42 @@ mod tests {
             "less than 1 minute"
         );
         assert_eq!(
+            Language::En
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(30)),
+            "30 seconds"
+        );
+        assert_eq!(
+            Language::PtBr
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(30)),
+            "30 segundos"
+        );
+        assert_eq!(
+            Language::Es
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(1)),
+            "1 segundo"
+        );
+        assert_eq!(
+            Language::Ru
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(30)),
+            "30 секунд"
+        );
+        assert_eq!(
+            Language::Zh
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(30)),
+            "30 秒"
+        );
+        assert_eq!(
+            Language::Ar
+                .tr()
+                .humanize_span(a, a + chrono::Duration::seconds(30)),
+            "30 ثانية"
+        );
+        assert_eq!(
             Language::En.tr().humanize_minutes(90),
             "1 hour and 30 minutes"
         );
@@ -3540,6 +3677,60 @@ mod tests {
             Language::Es.tr().interval_phrase(2, IntervalUnit::Years),
             "cada 2 años"
         );
+        assert_eq!(
+            Language::En.tr().interval_phrase(5, IntervalUnit::Seconds),
+            "every 5 seconds"
+        );
+        assert_eq!(
+            Language::PtBr
+                .tr()
+                .interval_phrase(2, IntervalUnit::Minutes),
+            "a cada 2 minutos"
+        );
+        assert_eq!(
+            Language::Es.tr().interval_phrase(3, IntervalUnit::Hours),
+            "cada 3 horas"
+        );
+        assert_eq!(
+            Language::Ru.tr().interval_phrase(1, IntervalUnit::Seconds),
+            "каждую секунду"
+        );
+        assert_eq!(
+            Language::Ru.tr().interval_phrase(2, IntervalUnit::Minutes),
+            "каждые 2 минуты"
+        );
+        assert_eq!(
+            Language::Ru.tr().interval_phrase(1, IntervalUnit::Hours),
+            "каждый час"
+        );
+        assert_eq!(
+            Language::Ar.tr().interval_phrase(1, IntervalUnit::Seconds),
+            "كل ثانية"
+        );
+        assert_eq!(
+            Language::Ar.tr().interval_phrase(2, IntervalUnit::Seconds),
+            "كل ثانيتين"
+        );
+        assert_eq!(
+            Language::Ar.tr().interval_phrase(1, IntervalUnit::Minutes),
+            "كل دقيقة"
+        );
+        assert_eq!(
+            Language::Ar.tr().interval_phrase(2, IntervalUnit::Hours),
+            "كل ساعتين"
+        );
+        assert_eq!(
+            Language::En.tr().event_date_mode_fixed_default,
+            "Fixed date (default)"
+        );
+        assert_eq!(
+            Language::PtBr.tr().event_date_mode_fixed_default,
+            "Data fixa (padrão)"
+        );
+        assert_eq!(Language::En.tr().status_in_seconds(30), "In 30 s");
+        assert_eq!(Language::PtBr.tr().status_in_seconds(30), "Em 30 s");
+        assert_eq!(Language::Ru.tr().status_in_seconds(2), "Через 2 секунды");
+        assert_eq!(Language::Ar.tr().status_in_seconds(2), "بعد ثانيتين");
     }
 
     #[test]

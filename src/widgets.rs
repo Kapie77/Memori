@@ -66,8 +66,8 @@ fn button_palette(kind: ButtonKind) -> ButtonPalette {
         },
         ButtonKind::Ghost => ButtonPalette {
             bg: Color32::TRANSPARENT,
-            hover: theme::p().surface_2,
-            pressed: theme::p().surface_3,
+            hover: theme::p().surface_3,
+            pressed: theme::p().secondary_pressed,
             fg: theme::p().text_soft,
             stroke: None,
         },

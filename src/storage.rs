@@ -838,6 +838,39 @@ mod tests {
     }
 
     #[test]
+    fn short_interval_units_roundtrip_backup() {
+        let path = temp_path("short-units-backup.json");
+        let base = Utc::now();
+        let mut store = Store::default();
+        for (index, unit) in [
+            IntervalUnit::Seconds,
+            IntervalUnit::Minutes,
+            IntervalUnit::Hours,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            store.reminders.push(Reminder::new(
+                format!("Unit {index}"),
+                "",
+                "",
+                (index + 1) as u32,
+                unit,
+                0,
+                0,
+                base,
+            ));
+        }
+        export_backup(&store, &path, BackupScope::Reminders).unwrap();
+        let imported = import_backup(&path, Language::En.tr()).unwrap();
+        assert_eq!(imported.reminders.len(), 3);
+        assert_eq!(imported.reminders[0].interval_unit, IntervalUnit::Seconds);
+        assert_eq!(imported.reminders[1].interval_unit, IntervalUnit::Minutes);
+        assert_eq!(imported.reminders[2].interval_unit, IntervalUnit::Hours);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
     fn export_and_import_backup() {
         let path = temp_path("backup.json");
         let base = Utc::now();

@@ -16,6 +16,9 @@ use crate::theme::ThemeMode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IntervalUnit {
+    Seconds,
+    Minutes,
+    Hours,
     Days,
     Weeks,
     Months,
@@ -23,7 +26,10 @@ pub enum IntervalUnit {
 }
 
 impl IntervalUnit {
-    pub const ALL: [IntervalUnit; 4] = [
+    pub const ALL: [IntervalUnit; 7] = [
+        IntervalUnit::Seconds,
+        IntervalUnit::Minutes,
+        IntervalUnit::Hours,
         IntervalUnit::Days,
         IntervalUnit::Weeks,
         IntervalUnit::Months,
@@ -35,6 +41,9 @@ impl IntervalUnit {
     pub fn add_to(self, base: DateTime<Utc>, amount: u32) -> DateTime<Utc> {
         let amount = amount.max(1);
         match self {
+            IntervalUnit::Seconds => base + Duration::seconds(i64::from(amount)),
+            IntervalUnit::Minutes => base + Duration::minutes(i64::from(amount)),
+            IntervalUnit::Hours => base + Duration::hours(i64::from(amount)),
             IntervalUnit::Days => base + Duration::days(i64::from(amount)),
             IntervalUnit::Weeks => base + Duration::days(i64::from(amount) * 7),
             IntervalUnit::Months => base
@@ -237,17 +246,25 @@ impl Reminder {
         if now >= due {
             return tr.status_due.to_string();
         }
-        let days = (due - now).num_days();
+        let remaining = due - now;
+        let days = remaining.num_days();
         if days >= 60 {
             tr.status_in_compact(&tr.compact_span(now, due))
         } else if days >= 1 {
             tr.status_in_days(days)
         } else {
-            let hours = (due - now).num_hours();
+            let hours = remaining.num_hours();
             if hours >= 1 {
                 tr.status_in_hours(hours)
-            } else {
+            } else if remaining.num_minutes() >= 1 {
                 tr.status_soon.to_string()
+            } else {
+                let seconds = remaining.num_seconds();
+                if seconds >= 1 {
+                    tr.status_in_seconds(seconds)
+                } else {
+                    tr.status_soon.to_string()
+                }
             }
         }
     }
@@ -1686,6 +1703,59 @@ mod tests {
         assert_eq!(
             tr.humanize_span(a, dt(2026, 1, 15, 10, 0)),
             "menos de 1 minuto"
+        );
+        assert_eq!(
+            tr.humanize_span(a, a + Duration::seconds(30)),
+            "30 segundos"
+        );
+        assert_eq!(tr.humanize_span(a, a + Duration::seconds(1)), "1 segundo");
+    }
+
+    #[test]
+    fn short_interval_units_and_seconds_status() {
+        let base = dt(2026, 1, 1, 0, 0);
+        assert_eq!(
+            IntervalUnit::Seconds.add_to(base, 45),
+            base + Duration::seconds(45)
+        );
+        assert_eq!(
+            IntervalUnit::Minutes.add_to(base, 2),
+            base + Duration::minutes(2)
+        );
+        assert_eq!(
+            IntervalUnit::Hours.add_to(base, 3),
+            base + Duration::hours(3)
+        );
+        assert_eq!(
+            serde_json::to_string(&IntervalUnit::Seconds).unwrap(),
+            "\"seconds\""
+        );
+        assert_eq!(
+            serde_json::to_string(&IntervalUnit::Minutes).unwrap(),
+            "\"minutes\""
+        );
+        assert_eq!(
+            serde_json::to_string(&IntervalUnit::Hours).unwrap(),
+            "\"hours\""
+        );
+        let reminder = Reminder::new("Fast", "", "", 45, IntervalUnit::Seconds, 0, 0, base);
+        let en = Language::En.tr();
+        let pt = Language::PtBr.tr();
+        assert_eq!(
+            reminder.status_label(base + Duration::seconds(15), en),
+            "In 30 s"
+        );
+        assert_eq!(
+            reminder.status_label(base + Duration::seconds(15), pt),
+            "Em 30 s"
+        );
+        assert_eq!(
+            reminder.countdown_label(base + Duration::seconds(15), en),
+            "in 30 seconds"
+        );
+        assert_eq!(
+            reminder.countdown_label(base + Duration::seconds(45), en),
+            "Overdue by less than 1 minute"
         );
     }
 
