@@ -2569,10 +2569,6 @@ Márcalo como hecho cuando lo resuelvas."
         }
     }
 
-    pub fn free_games_last_checked_line(&self, time: &str) -> String {
-        format!("{}: {time}", self.free_games_last_checked)
-    }
-
     fn minute_phrase(&self, minutes: u32) -> String {
         let minutes = minutes.max(1);
         match self.lang {
@@ -3087,7 +3083,7 @@ define_tr! {
     label_event_description: "Description (optional)", "Descrição (opcional)", "Descripción (opcional)", "Описание (необязательно)", "说明（可选）", "الوصف (اختياري)";
     label_event_calendar: "Calendar / tag (optional)", "Calend?rio / tag (opcional)", "Calendario / etiqueta (opcional)", "????????? / ??? (?????????????)", "?? / ??????", "??????? / ??????? (???????)";
     label_event_calendar_none: "No calendar", "Sem calend?rio", "Sin calendario", "??? ?????????", "???", "???? ?????";
-    event_calendar_hint: "E.g.: Holidays, Work, Family", "Ex.: Feriados, Trabalho, Fam?lia", "Ej.: Festivos, Trabajo, Familia", "????????: ?????????, ??????, ?????", "???????????", "????: ???????? ?????? ???????";
+    event_calendar_hint: "calendar name", "nome do calendário", "nombre del calendario", "название календаря", "日历名称", "اسم التقويم";
     event_title_hint: "E.g.: Mom's birthday", "Ex.: Aniversário da mãe", "Ej.: Cumpleaños de mamá", "Например: день рождения мамы.", "例如：妈妈的生日", "على سبيل المثال: عيد ميلاد أمي";
     event_description_hint: "E.g.: Today is Christmas. Merry Christmas!", "Ex.: Hoje é Natal. Feliz Natal!", "Ej.: Hoy es Navidad. ¡Feliz Navidad!", "Например: Сегодня Рождество. С Рождеством!", "例如：今天是圣诞节。圣诞快乐！", "على سبيل المثال: اليوم هو عيد الميلاد. عيد ميلاد مجيد!";
     label_event_date: "Date (repeats every year)", "Data (repete todo ano)", "Fecha (se repite cada año)", "Дата (повторяется каждый год)", "日期（每年重复）", "التاريخ (يتكرر كل عام)";
@@ -3372,7 +3368,7 @@ define_tr! {
     free_games_alerts_title: "Free game alerts", "Alertas de jogos grátis", "Alertas de juegos gratis", "Оповещения о бесплатных играх", "免费游戏提醒", "تنبيهات الألعاب المجانية";
     free_games_alerts_on: "Free game alerts enabled. Current offers were recorded and you will be alerted when a new one appears.", "Alertas de jogos grátis ativados. As ofertas atuais foram registradas e você será avisado quando uma nova aparecer.", "Alertas de juegos gratis activados. Las ofertas actuales quedaron registradas y te avisaremos cuando aparezca una nueva.", "Оповещения о бесплатных играх включены. Текущие предложения сохранены, и вы получите уведомление, когда появится новое.", "免费游戏提醒已开启。当前优惠已记录，出现新优惠时会通知您。", "تم تمكين تنبيهات الألعاب المجانية. تم تسجيل العروض الحالية وسيتم تنبيهك عند ظهور عرض جديد.";
     free_games_alerts_off: "Free game alerts disabled.", "Alertas de jogos grátis desativados.", "Alertas de juegos gratis desactivados.", "Оповещения о бесплатных играх отключены.", "免费游戏提醒已关闭。", "تم تعطيل تنبيهات الألعاب المجانية.";
-    free_games_sources_note: "Sources: GamerPower, the official Epic Games Store feed and Lenovo Game Key Drops. Claiming may require a free account on the store.", "Fontes: GamerPower, o feed oficial da Epic Games Store e os Game Key Drops da Lenovo. Resgatar pode exigir uma conta gratuita na loja.", "Fuentes: GamerPower, el feed oficial de Epic Games Store y los Game Key Drops de Lenovo. Canjear puede requerir una cuenta gratuita en la tienda.", "Источники: GamerPower, официальный канал Epic Games Store и Lenovo Game Key Drops. Для подачи претензии может потребоваться бесплатный аккаунт в магазине.", "来源：GamerPower、官方 Epic Games Store 源和 Lenovo Game Key Drops。索赔可能需要商店的免费帐户。", "المصادر: GamerPower، وموجز Epic Games Store الرسمي وLenovo Game Key Drops. قد تتطلب المطالبة حسابًا مجانيًا في المتجر.";
+    free_games_last_checked_info: "Offers are checked automatically every 15 minutes while the app is running, including in the background.\n\nSources: GamerPower, the official Epic Games Store feed and Lenovo Game Key Drops. Claiming may require a free account on the store.", "As ofertas são verificadas automaticamente a cada 15 minutos enquanto o app estiver rodando, inclusive em segundo plano.\n\nFontes: GamerPower, o feed oficial da Epic Games Store e os Game Key Drops da Lenovo. Resgatar pode exigir uma conta gratuita na loja.", "Las ofertas se comprueban automáticamente cada 15 minutos mientras la app esté abierta, incluso en segundo plano.\n\nFuentes: GamerPower, el feed oficial de Epic Games Store y los Game Key Drops de Lenovo. Canjear puede requerir una cuenta gratuita en la tienda.", "Предложения проверяются автоматически каждые 15 минут, пока приложение работает, в том числе в фоновом режиме.\n\nИсточники: GamerPower, официальный канал Epic Games Store и Lenovo Game Key Drops. Для получения может потребоваться бесплатный аккаунт в магазине.", "应用运行时（包括在后台），每 15 分钟自动检查一次优惠。\n\n来源：GamerPower、官方 Epic Games Store 源和 Lenovo Game Key Drops。领取可能需要商店的免费帐户。", "يتم فحص العروض تلقائياً كل 15 دقيقة أثناء تشغيل التطبيق، بما في ذلك في الخلفية.\n\nالمصادر: GamerPower، وموجز Epic Games Store الرسمي وLenovo Game Key Drops. قد تتطلب المطالبة حسابًا مجانيًا في المتجر.";
     free_games_refresh: "Refresh", "Atualizar", "Actualizar", "Обновить", "刷新", "ينعش";
     free_games_refreshing: "Checking...", "Verificando...", "Comprobando...", "Проверка...", "检查...", "جارٍ التحقق...";
     free_games_last_checked: "Last checked", "Última verificação", "Última comprobación", "Последняя проверка", "最后检查", "آخر فحص";
@@ -3600,6 +3596,11 @@ mod tests {
             .tr()
             .free_games_auto_note_for(5)
             .contains("cada 5 minutos"));
+        assert_eq!(
+            Language::En.tr().free_games_last_checked_info,
+            "Offers are checked automatically every 15 minutes while the app is running, including in the background.\n\nSources: GamerPower, the official Epic Games Store feed and Lenovo Game Key Drops. Claiming may require a free account on the store."
+        );
+        assert_eq!(Language::En.tr().event_calendar_hint, "calendar name");
     }
 
     #[test]
