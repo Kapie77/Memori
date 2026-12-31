@@ -5880,14 +5880,9 @@ impl RemindersApp {
         let mut open_url: Option<String> = None;
         let mut preview_image: Option<ImagePreview> = None;
 
+        let control_height = 38.0;
+        let control_font = 13.0;
         let mut free_games_left_controls = |ui: &mut Ui| {
-            widgets::chip(
-                ui,
-                &format!("🎁  {}", tr.free_games_active_count(active_count)),
-                theme::p().muted,
-                theme::p().surface,
-                Some(theme::p().border),
-            );
             if filters_active {
                 widgets::chip(
                     ui,
@@ -5901,8 +5896,8 @@ impl RemindersApp {
                 ui,
                 &format!("🌐  {}", tr.free_games_online_title),
                 ButtonKind::Primary,
-                38.0,
-                13.0,
+                control_height,
+                control_font,
             )
             .clicked()
             {
@@ -5921,8 +5916,8 @@ impl RemindersApp {
                 ui,
                 &format!("🔄  {label}"),
                 ButtonKind::Secondary,
-                38.0,
-                13.0,
+                control_height,
+                control_font,
             )
             .clicked()
                 && !self.free_games_fetching
@@ -5945,12 +5940,12 @@ impl RemindersApp {
                 .painter()
                 .layout_no_wrap(
                     last_checked_label.clone(),
-                    theme::semibold(13.0),
+                    theme::medium(control_font),
                     theme::p().text,
                 )
                 .size()
                 .x
-                + 38.0 * 0.44 * 2.0;
+                + control_height * 0.44 * 2.0;
             let status_width = ui
                 .painter()
                 .layout_no_wrap(status_text.clone(), theme::regular(12.0), status_color)
@@ -5965,8 +5960,8 @@ impl RemindersApp {
                         ui,
                         &last_checked_label,
                         ButtonKind::Secondary,
-                        38.0,
-                        13.0,
+                        control_height,
+                        control_font,
                     )
                     .clicked()
                     {
@@ -5980,11 +5975,25 @@ impl RemindersApp {
                 },
             );
         };
-        ui.label(
-            RichText::new(tr.free_games_title)
-                .font(theme::bold(25.0))
-                .color(theme::p().text),
-        );
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(tr.free_games_title)
+                        .font(theme::bold(25.0))
+                        .color(theme::p().text),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                widgets::chip(
+                    ui,
+                    &format!("🎁  {}", tr.free_games_active_count(active_count)),
+                    theme::p().muted,
+                    theme::p().surface,
+                    Some(theme::p().border),
+                );
+            });
+        });
         ui.add_space(4.0);
         widgets::selectable_label(
             ui,
