@@ -5886,6 +5886,8 @@ impl RemindersApp {
             } else {
                 tr.free_games_refresh
             };
+            // Controls are laid out right-to-left, so the last added item is
+            // the leftmost one: offers, online feature, last checked, refresh.
             if widgets::button_sized(
                 ui,
                 &format!("🔄  {label}"),
@@ -5898,6 +5900,56 @@ impl RemindersApp {
             {
                 refresh = true;
             }
+            let last_checked_label = format!("📌  {}", tr.free_games_last_checked);
+            let loading_first = self.free_games_fetching && self.free_games_last_checked.is_none();
+            let (status_text, status_color) = if loading_first {
+                (tr.free_games_loading.to_string(), theme::p().accent_hover)
+            } else if let Some(checked) = self.free_games_last_checked {
+                (
+                    tr.format_local_full_with(checked, date_format, time_format),
+                    theme::p().muted,
+                )
+            } else {
+                (tr.free_games_never_checked.to_string(), theme::p().muted)
+            };
+            let button_width = ui
+                .painter()
+                .layout_no_wrap(
+                    last_checked_label.clone(),
+                    theme::semibold(13.0),
+                    theme::p().text,
+                )
+                .size()
+                .x
+                + 38.0 * 0.44 * 2.0;
+            let status_width = ui
+                .painter()
+                .layout_no_wrap(status_text.clone(), theme::regular(12.0), status_color)
+                .size()
+                .x;
+            ui.allocate_ui_with_layout(
+                vec2(button_width.max(status_width).ceil(), 0.0),
+                Layout::top_down(Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing = vec2(0.0, 4.0);
+                    if widgets::button_sized(
+                        ui,
+                        &last_checked_label,
+                        ButtonKind::Secondary,
+                        38.0,
+                        13.0,
+                    )
+                    .clicked()
+                    {
+                        open_last_checked_info = true;
+                    }
+                    ui.label(
+                        RichText::new(status_text)
+                            .font(theme::regular(12.0))
+                            .color(status_color),
+                    );
+                },
+            );
             if widgets::button_sized(
                 ui,
                 &format!("🌐  {}", tr.free_games_online_title),
@@ -5909,13 +5961,6 @@ impl RemindersApp {
             {
                 open_online = true;
             }
-            widgets::chip(
-                ui,
-                &format!("🎁  {}", tr.free_games_active_count(active_count)),
-                theme::p().muted,
-                theme::p().surface,
-                Some(theme::p().border),
-            );
             if filters_active {
                 widgets::chip(
                     ui,
@@ -5925,15 +5970,27 @@ impl RemindersApp {
                     Some(theme::alpha(theme::p().accent, 70)),
                 );
             }
-        };
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(10.0, 6.0);
-            ui.label(
-                RichText::new(tr.free_games_title)
-                    .font(theme::bold(25.0))
-                    .color(theme::p().text),
+            widgets::chip(
+                ui,
+                &format!("🎁  {}", tr.free_games_active_count(active_count)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
             );
-            free_games_header_controls(ui);
+        };
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(tr.free_games_title)
+                        .font(theme::bold(25.0))
+                        .color(theme::p().text),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                free_games_header_controls(ui);
+            });
         });
         ui.add_space(4.0);
         widgets::selectable_label(
@@ -5948,6 +6005,9 @@ impl RemindersApp {
 
         if open_online {
             self.free_games_online_open = true;
+        }
+        if open_last_checked_info {
+            self.free_games_last_checked_open = true;
         }
 
         ui.add_space(12.0);
@@ -5964,50 +6024,13 @@ impl RemindersApp {
             },
         );
 
-        ui.add_space(8.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(12.0, 6.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing = vec2(0.0, 4.0);
-                if widgets::button_sized(
-                    ui,
-                    &format!("📌  {}", tr.free_games_last_checked),
-                    ButtonKind::Secondary,
-                    36.0,
-                    13.0,
-                )
-                .clicked()
-                {
-                    open_last_checked_info = true;
-                }
-                let loading_first =
-                    self.free_games_fetching && self.free_games_last_checked.is_none();
-                let (status_text, status_color) = if loading_first {
-                    (tr.free_games_loading.to_string(), theme::p().accent_hover)
-                } else if let Some(checked) = self.free_games_last_checked {
-                    (
-                        tr.format_local_full_with(checked, date_format, time_format),
-                        theme::p().muted,
-                    )
-                } else {
-                    (tr.free_games_never_checked.to_string(), theme::p().muted)
-                };
-                ui.label(
-                    RichText::new(status_text)
-                        .font(theme::regular(12.0))
-                        .color(status_color),
-                );
-            });
-            if self.free_games_error {
-                ui.label(
-                    RichText::new(tr.free_games_fetch_failed)
-                        .font(theme::medium(12.5))
-                        .color(theme::p().danger_bright),
-                );
-            }
-        });
-        if open_last_checked_info {
-            self.free_games_last_checked_open = true;
+        if self.free_games_error {
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(tr.free_games_fetch_failed)
+                    .font(theme::medium(12.5))
+                    .color(theme::p().danger_bright),
+            );
         }
 
         ui.add_space(12.0);
