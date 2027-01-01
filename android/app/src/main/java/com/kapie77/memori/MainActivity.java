@@ -7,9 +7,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.core.graphics.Insets;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.androidgamesdk.GameActivity;
 import com.google.androidgamesdk.gametextinput.InputConnection;
@@ -90,6 +92,20 @@ public class MainActivity extends GameActivity {
                 delegate.onEditorAction(actionCode);
             }
         }
+    }
+
+    @Override
+    public WindowInsetsCompat onApplyWindowInsets(View view, WindowInsetsCompat insets) {
+        WindowInsetsCompat result = super.onApplyWindowInsets(view, insets);
+        try {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+                            | WindowInsetsCompat.Type.ime());
+            MemoriBridge.nativeOnInsets(bars.left, bars.top, bars.right, bars.bottom);
+        } catch (Throwable ignored) {
+        }
+        return result;
     }
 
     @Override

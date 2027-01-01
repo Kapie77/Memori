@@ -836,7 +836,15 @@ fn chip_core_with_font(
     hover_bg: Color32,
     font: egui::FontId,
 ) -> Response {
-    let galley = ui.painter().layout_no_wrap(text.to_string(), font, fg);
+    let max_text_w = (ui.available_width() - 18.0).max(40.0);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font.clone(), fg);
+    let galley = if galley.size().x > max_text_w {
+        ui.painter().layout(text.to_string(), font, fg, max_text_w)
+    } else {
+        galley
+    };
     let size = galley.size() + vec2(18.0, 12.0);
     let sense = if clickable {
         Sense::click()
@@ -1366,7 +1374,54 @@ pub fn segmented<T: Copy + PartialEq>(
         widths.push(g.size().x + 24.0);
     }
     let base_width: f32 = widths.iter().sum::<f32>() + 8.0;
-    let total_width = ui.available_width().max(base_width);
+    let available_width = ui.available_width();
+    if base_width > available_width {
+        let mut changed = false;
+        let height = 36.0;
+        for (index, (value, label)) in options.iter().enumerate() {
+            let (rect, response) =
+                ui.allocate_exact_size(vec2(available_width, height), Sense::click());
+            let is_selected = *selected == *value;
+            let radius = theme::rounded(9);
+            if is_selected {
+                ui.painter().rect_filled(rect, radius, theme::p().accent);
+            } else {
+                ui.painter().rect_filled(rect, radius, theme::p().input);
+                ui.painter().rect_stroke(
+                    rect,
+                    radius,
+                    Stroke::new(1.0, theme::p().border),
+                    StrokeKind::Inside,
+                );
+            }
+            let fg = if is_selected {
+                theme::WHITE
+            } else {
+                theme::p().text_soft
+            };
+            let font = if is_selected {
+                font_selected.clone()
+            } else {
+                font_unselected.clone()
+            };
+            let galley = ui.painter().layout_no_wrap((*label).to_string(), font, fg);
+            ui.painter()
+                .galley(rect.center() - galley.size() / 2.0, galley, fg);
+            if response.clicked() && !is_selected {
+                *selected = *value;
+                changed = true;
+            }
+            let owned = (*label).to_string();
+            response
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .widget_info(|| WidgetInfo::labeled(Role::RadioButton, true, owned.clone()));
+            if index + 1 < options.len() {
+                ui.add_space(6.0);
+            }
+        }
+        return changed;
+    }
+    let total_width = available_width.max(base_width);
     let (rect, base_response) = ui.allocate_exact_size(vec2(total_width, height), Sense::hover());
     let painter = ui.painter().clone();
     let outer_radius = theme::rounded(11);

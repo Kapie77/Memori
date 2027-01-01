@@ -76,6 +76,7 @@ public final class MemoriBridge {
     static native void nativeOnAction(String action);
     static native void nativeOnAlarm();
     static native void nativeOnImeAction(int action);
+    static native void nativeOnInsets(int left, int top, int right, int bottom);
 
     // ---------------------------------------------------------------------
     // Ciclo de vida / contexto

@@ -23,6 +23,20 @@ static VM: OnceLock<JavaVM> = OnceLock::new();
 static BRIDGE_CLASS: OnceLock<jni::refs::Global<jni::objects::JClass<'static>>> = OnceLock::new();
 static IME_APP: Mutex<Option<AndroidApp>> = Mutex::new(None);
 static IME_ACTION: AtomicI32 = AtomicI32::new(0);
+static INSET_LEFT: AtomicI32 = AtomicI32::new(0);
+static INSET_TOP: AtomicI32 = AtomicI32::new(0);
+static INSET_RIGHT: AtomicI32 = AtomicI32::new(0);
+static INSET_BOTTOM: AtomicI32 = AtomicI32::new(0);
+
+/// Insets das barras do sistema/recorte, em pixels físicos.
+pub fn safe_area_insets_px() -> (i32, i32, i32, i32) {
+    (
+        INSET_LEFT.load(Ordering::Acquire),
+        INSET_TOP.load(Ordering::Acquire),
+        INSET_RIGHT.load(Ordering::Acquire),
+        INSET_BOTTOM.load(Ordering::Acquire),
+    )
+}
 
 #[derive(Default)]
 struct PendingState {
@@ -524,6 +538,21 @@ pub extern "system" fn Java_com_kapie77_memori_MemoriBridge_nativeOnImeAction<'c
     action: jint,
 ) {
     IME_ACTION.store(action, Ordering::Release);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_kapie77_memori_MemoriBridge_nativeOnInsets<'caller>(
+    _unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    left: jint,
+    top: jint,
+    right: jint,
+    bottom: jint,
+) {
+    INSET_LEFT.store(left.max(0), Ordering::Release);
+    INSET_TOP.store(top.max(0), Ordering::Release);
+    INSET_RIGHT.store(right.max(0), Ordering::Release);
+    INSET_BOTTOM.store(bottom.max(0), Ordering::Release);
 }
 
 #[no_mangle]

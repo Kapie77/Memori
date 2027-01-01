@@ -3279,6 +3279,27 @@ impl RemindersApp {
 // ---------------------------------------------------------------------------
 
 impl eframe::App for RemindersApp {
+    fn raw_input_hook(&mut self, ctx: &Context, raw_input: &mut egui::RawInput) {
+        #[cfg(target_os = "android")]
+        {
+            let (left, top, right, bottom) = crate::android::safe_area_insets_px();
+            let ppp = raw_input
+                .viewports
+                .get(&egui::ViewportId::ROOT)
+                .and_then(|viewport| viewport.native_pixels_per_point)
+                .filter(|ppp| *ppp > 0.1)
+                .unwrap_or_else(|| ctx.pixels_per_point().max(0.1));
+            raw_input.safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 {
+                left: left as f32 / ppp,
+                right: right as f32 / ppp,
+                top: top as f32 / ppp,
+                bottom: bottom as f32 / ppp,
+            }));
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = (ctx, raw_input);
+    }
+
     fn logic(&mut self, ctx: &Context, _frame: &mut Frame) {
         let now = Utc::now();
         self.now = now;
@@ -3365,12 +3386,21 @@ impl eframe::App for RemindersApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut Frame) {
         self.now = Utc::now();
         let ctx = ui.ctx().clone();
-        let mobile = ui.available_width() < 760.0;
-        if !mobile {
+        let safe_rect = ctx.content_rect();
+        let mobile_now = is_mobile_ui(&ctx);
+        if !mobile_now {
             self.mobile_menu_open = false;
         }
 
-        let mobile_now = ctx.content_rect().width() < 760.0;
+        // O egui entrega o root_ui cobrindo a viewport inteira (inclusive
+        // atrás das barras do sistema). Pintamos o fundo em toda a tela e
+        // restringimos painéis e conteúdo ao retângulo seguro.
+        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::p().bg);
+        let mut safe_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(safe_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
         if mobile_now {
             egui::Panel::top("mobile-topbar")
                 .exact_size(52.0)
@@ -3382,7 +3412,7 @@ impl eframe::App for RemindersApp {
                         .inner_margin(Margin::symmetric(12, 8))
                         .stroke(Stroke::new(1.0, theme::p().border)),
                 )
-                .show(ui, |ui| self.mobile_topbar(ui));
+                .show(&mut safe_ui, |ui| self.mobile_topbar(ui));
         } else {
             egui::Panel::left("sidebar-panel")
                 .exact_size(286.0)
@@ -3393,7 +3423,7 @@ impl eframe::App for RemindersApp {
                         .fill(theme::p().sidebar)
                         .inner_margin(Margin::symmetric(18, 20)),
                 )
-                .show(ui, |ui| self.sidebar(ui));
+                .show(&mut safe_ui, |ui| self.sidebar(ui));
         }
 
         let mobile_margin = if mobile_now {
@@ -3417,7 +3447,7 @@ impl eframe::App for RemindersApp {
                     .fill(theme::p().bg)
                     .inner_margin(mobile_margin),
             )
-            .show(ui, |ui| self.main_area(ui));
+            .show(&mut safe_ui, |ui| self.main_area(ui));
 
         if mobile_now && self.mobile_menu_open {
             self.mobile_drawer_ui(&ctx);
@@ -3571,6 +3601,7 @@ impl RemindersApp {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let tr = self.tr();
+        let short_sidebar = ui.available_height() < 500.0;
         let telegram_icon = self.channel_icons.telegram.clone();
         let discord_icon = self.channel_icons.discord.clone();
         let telegram_ready = self.store.settings.remote.telegram.is_ready();
@@ -3724,61 +3755,64 @@ impl RemindersApp {
                 });
             });
 
-        // Marca do app no topo da barra lateral.
-        ui.horizontal(|ui| {
-            if let Some(texture) = self.icon_texture.clone() {
-                widgets::app_mark_framed(
-                    ui,
-                    &texture,
-                    48.0,
-                    theme::p().surface_3,
-                    Some(theme::p().border_strong),
-                );
-            }
-            ui.add_space(2.0);
-            ui.vertical(|ui| {
+        // Marca do app no topo da barra lateral. Em telas baixas (celular em
+        // paisagem) o espaço vai para a navegação, que é o que importa ali.
+        if !short_sidebar {
+            ui.horizontal(|ui| {
+                if let Some(texture) = self.icon_texture.clone() {
+                    widgets::app_mark_framed(
+                        ui,
+                        &texture,
+                        48.0,
+                        theme::p().surface_3,
+                        Some(theme::p().border_strong),
+                    );
+                }
                 ui.add_space(2.0);
-                ui.label(
-                    RichText::new("Memori")
-                        .font(theme::semibold(16.5))
-                        .color(theme::p().text),
-                );
-                ui.label(
-                    RichText::new(tr.app_tagline)
-                        .font(theme::regular(12.0))
-                        .color(theme::p().muted),
-                );
+                ui.vertical(|ui| {
+                    ui.add_space(2.0);
+                    ui.label(
+                        RichText::new("Memori")
+                            .font(theme::semibold(16.5))
+                            .color(theme::p().text),
+                    );
+                    ui.label(
+                        RichText::new(tr.app_tagline)
+                            .font(theme::regular(12.0))
+                            .color(theme::p().muted),
+                    );
+                });
             });
-        });
 
-        ui.add_space(8.0);
+            ui.add_space(8.0);
+        }
 
         if widgets::button_full(
             ui,
             &format!("+  {}", tr.new_event),
             ButtonKind::Primary,
-            38.0,
+            if short_sidebar { 34.0 } else { 38.0 },
         )
         .clicked()
         {
             self.open_new_event_editor(self.selected_date);
         }
-        ui.add_space(6.0);
+        ui.add_space(if short_sidebar { 4.0 } else { 6.0 });
         if widgets::button_full(
             ui,
             &format!("+  {}", tr.new_reminder),
             ButtonKind::Secondary,
-            38.0,
+            if short_sidebar { 34.0 } else { 38.0 },
         )
         .clicked()
         {
             self.open_new_editor();
         }
 
-        ui.add_space(6.0);
+        ui.add_space(if short_sidebar { 4.0 } else { 6.0 });
 
         let calendar_active = matches!(self.view, View::Calendar | View::Events | View::Calendars);
-        let nav_height = ui.available_height().max(120.0);
+        let nav_height = ui.available_height().max(48.0);
         ScrollArea::vertical()
             .id_salt("sidebar-nav")
             .max_height(nav_height)
@@ -3973,7 +4007,20 @@ impl RemindersApp {
             self.calendar_picker_open = false;
         }
         match self.view {
-            View::Calendar => self.calendar_view(ui, &ctx),
+            View::Calendar => {
+                if is_mobile_ui(&ctx) {
+                    ScrollArea::vertical()
+                        .id_salt("calendar-page-scroll")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            self.calendar_view(ui, &ctx);
+                            ui.add_space(12.0);
+                        });
+                } else {
+                    self.calendar_view(ui, &ctx);
+                }
+            }
             View::Events => self.events_view(ui, &ctx),
             View::Calendars => self.calendars_view(ui, &ctx),
             View::Reminders => self.reminders_view(ui),
@@ -3991,51 +4038,78 @@ impl RemindersApp {
         let total = self.store.reminders.len();
 
         // Cabeçalho
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(self.filter.title(tr))
-                        .font(theme::bold(25.0))
-                        .color(theme::p().text),
-                );
-                let subtitle = match self.filter {
-                    Filter::All => {
-                        if total == 0 {
-                            tr.first_reminder_hint.to_string()
-                        } else if due_count > 0 {
-                            let due_text = tr.needs_attention(due_count);
-                            tr.total_with_due(&tr.reminders_count(total), &due_text)
-                        } else {
-                            tr.all_caught_up_sub(&tr.reminders_count(total))
-                        }
-                    }
-                    Filter::Due => {
-                        if due_count == 0 {
-                            tr.none_due.to_string()
-                        } else {
-                            tr.waiting_check(due_count)
-                        }
-                    }
-                    Filter::Active => tr.active_sub(self.store.active_count()),
-                    Filter::Paused => tr.paused_sub(self.store.paused_count()),
-                };
-                ui.add_space(2.0);
-                ui.label(
+        let subtitle = match self.filter {
+            Filter::All => {
+                if total == 0 {
+                    tr.first_reminder_hint.to_string()
+                } else if due_count > 0 {
+                    let due_text = tr.needs_attention(due_count);
+                    tr.total_with_due(&tr.reminders_count(total), &due_text)
+                } else {
+                    tr.all_caught_up_sub(&tr.reminders_count(total))
+                }
+            }
+            Filter::Due => {
+                if due_count == 0 {
+                    tr.none_due.to_string()
+                } else {
+                    tr.waiting_check(due_count)
+                }
+            }
+            Filter::Active => tr.active_sub(self.store.active_count()),
+            Filter::Paused => tr.paused_sub(self.store.paused_count()),
+        };
+        let today_chip = format!("📅  {}", tr.today_label_with(date_format));
+        if is_mobile_ui(ui.ctx()) {
+            ui.label(
+                RichText::new(self.filter.title(tr))
+                    .font(theme::bold(25.0))
+                    .color(theme::p().text),
+            );
+            ui.add_space(2.0);
+            widgets::selectable_label(
+                ui,
+                Label::new(
                     RichText::new(subtitle)
                         .font(theme::regular(13.5))
                         .color(theme::p().muted),
-                );
+                )
+                .wrap(),
+            );
+            ui.add_space(8.0);
+            widgets::chip(
+                ui,
+                &today_chip,
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
+        } else {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(self.filter.title(tr))
+                            .font(theme::bold(25.0))
+                            .color(theme::p().text),
+                    );
+                    ui.add_space(2.0);
+                    ui.label(
+                        RichText::new(subtitle)
+                            .font(theme::regular(13.5))
+                            .color(theme::p().muted),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    widgets::chip(
+                        ui,
+                        &today_chip,
+                        theme::p().muted,
+                        theme::p().surface,
+                        Some(theme::p().border),
+                    );
+                });
             });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                widgets::chip(
-                    ui,
-                    &format!("📅  {}", tr.today_label_with(date_format)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
-                );
-            });
-        });
+        }
 
         // Busca dentro da área principal, disponível em todos os filtros
         // (All, Overdue, Active e Paused).
@@ -4077,32 +4151,58 @@ impl RemindersApp {
                 .stroke(Stroke::new(1.0, theme::alpha(theme::p().danger, 90)));
             frame.show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("⏰")
-                            .font(theme::semibold(17.0))
-                            .color(theme::p().danger_bright),
-                    );
-                    let text = tr.needs_attention(due_count);
-                    ui.label(
-                        RichText::new(text)
-                            .font(theme::semibold(14.0))
-                            .color(theme::p().danger_bright),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(
+                let text = tr.needs_attention(due_count);
+                if is_mobile_ui(ui.ctx()) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                        ui.label(
+                            RichText::new("⏰")
+                                .font(theme::semibold(17.0))
+                                .color(theme::p().danger_bright),
+                        );
+                        widgets::selectable_label(
                             ui,
-                            tr.view_due,
-                            ButtonKind::DangerGhost,
-                            32.0,
-                            12.5,
-                        )
-                        .clicked()
-                        {
-                            self.filter = Filter::Due;
-                        }
+                            Label::new(
+                                RichText::new(text)
+                                    .font(theme::semibold(14.0))
+                                    .color(theme::p().danger_bright),
+                            )
+                            .wrap(),
+                        );
                     });
-                });
+                    ui.add_space(6.0);
+                    if widgets::button_sized(ui, tr.view_due, ButtonKind::DangerGhost, 34.0, 12.5)
+                        .clicked()
+                    {
+                        self.filter = Filter::Due;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("⏰")
+                                .font(theme::semibold(17.0))
+                                .color(theme::p().danger_bright),
+                        );
+                        ui.label(
+                            RichText::new(text)
+                                .font(theme::semibold(14.0))
+                                .color(theme::p().danger_bright),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(
+                                ui,
+                                tr.view_due,
+                                ButtonKind::DangerGhost,
+                                32.0,
+                                12.5,
+                            )
+                            .clicked()
+                            {
+                                self.filter = Filter::Due;
+                            }
+                        });
+                    });
+                }
             });
             ui.add_space(14.0);
         }
@@ -4191,77 +4291,141 @@ impl RemindersApp {
         let mut month_button_rect: Option<Rect> = None;
         let mut suppress_calendar_click = false;
         let mobile_header = is_mobile_ui(ctx);
-        let mut header_controls = |ui: &mut Ui| {
-            if widgets::button_sized(
-                ui,
-                &format!("+  {}", tr.new_event),
-                ButtonKind::Primary,
-                38.0,
-                13.0,
-            )
-            .clicked()
-            {
-                self.calendar_picker_open = false;
-                self.open_new_event_editor(self.selected_date);
-            }
-            ui.add_space(6.0);
-            if widgets::button_sized(ui, tr.calendar_today, ButtonKind::Secondary, 38.0, 13.0)
-                .clicked()
-            {
-                let now = Local::now().date_naive();
-                self.selected_date = now;
-                self.calendar_year = now.year();
-                self.calendar_month = now.month();
-                self.calendar_picker_open = false;
-            }
-            ui.add_space(8.0);
-            if widgets::icon_button(ui, "›", ButtonKind::Ghost, 34.0)
-                .on_hover_text(tr.next_month_hint)
-                .clicked()
-            {
-                if self.calendar_month == 12 {
-                    self.calendar_month = 1;
-                    self.calendar_year += 1;
-                } else {
-                    self.calendar_month += 1;
-                }
-                self.calendar_picker_open = false;
-            }
-            let month_response = month_year_button(
-                ui,
-                &tr.month_name_cap(self.calendar_month),
-                self.calendar_year,
-                year_anim,
-            )
-            .on_hover_text(tr.month_picker_hint);
-            if month_response.clicked() {
-                self.calendar_picker_open = !self.calendar_picker_open;
-                self.calendar_picker_year = self.calendar_year;
-                self.calendar_picker_transition = None;
-            }
-            month_button_rect = Some(month_response.rect);
-            if widgets::icon_button(ui, "‹", ButtonKind::Ghost, 34.0)
-                .on_hover_text(tr.prev_month_hint)
-                .clicked()
-            {
-                if self.calendar_month == 1 {
-                    self.calendar_month = 12;
-                    self.calendar_year -= 1;
-                } else {
-                    self.calendar_month -= 1;
-                }
-                self.calendar_picker_open = false;
-            }
-        };
         if mobile_header {
             ui.label(
                 RichText::new(tr.calendar_title)
                     .font(theme::bold(25.0))
                     .color(theme::p().text),
             );
-            ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| header_controls(ui));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                if widgets::icon_button(ui, "‹", ButtonKind::Secondary, 36.0)
+                    .on_hover_text(tr.prev_month_hint)
+                    .clicked()
+                {
+                    if self.calendar_month == 1 {
+                        self.calendar_month = 12;
+                        self.calendar_year -= 1;
+                    } else {
+                        self.calendar_month -= 1;
+                    }
+                    self.calendar_picker_open = false;
+                }
+                let month_response = month_year_button(
+                    ui,
+                    &tr.month_name_cap(self.calendar_month),
+                    self.calendar_year,
+                    year_anim,
+                )
+                .on_hover_text(tr.month_picker_hint);
+                if month_response.clicked() {
+                    self.calendar_picker_open = !self.calendar_picker_open;
+                    self.calendar_picker_year = self.calendar_year;
+                    self.calendar_picker_transition = None;
+                }
+                month_button_rect = Some(month_response.rect);
+                if widgets::icon_button(ui, "›", ButtonKind::Secondary, 36.0)
+                    .on_hover_text(tr.next_month_hint)
+                    .clicked()
+                {
+                    if self.calendar_month == 12 {
+                        self.calendar_month = 1;
+                        self.calendar_year += 1;
+                    } else {
+                        self.calendar_month += 1;
+                    }
+                    self.calendar_picker_open = false;
+                }
+            });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                if widgets::button_sized(ui, tr.calendar_today, ButtonKind::Secondary, 38.0, 13.0)
+                    .clicked()
+                {
+                    let now = Local::now().date_naive();
+                    self.selected_date = now;
+                    self.calendar_year = now.year();
+                    self.calendar_month = now.month();
+                    self.calendar_picker_open = false;
+                }
+                if widgets::button_sized(
+                    ui,
+                    &format!("+  {}", tr.new_event),
+                    ButtonKind::Primary,
+                    38.0,
+                    13.0,
+                )
+                .clicked()
+                {
+                    self.calendar_picker_open = false;
+                    self.open_new_event_editor(self.selected_date);
+                }
+            });
         } else {
+            let mut header_controls = |ui: &mut Ui| {
+                if widgets::button_sized(
+                    ui,
+                    &format!("+  {}", tr.new_event),
+                    ButtonKind::Primary,
+                    38.0,
+                    13.0,
+                )
+                .clicked()
+                {
+                    self.calendar_picker_open = false;
+                    self.open_new_event_editor(self.selected_date);
+                }
+                ui.add_space(6.0);
+                if widgets::button_sized(ui, tr.calendar_today, ButtonKind::Secondary, 38.0, 13.0)
+                    .clicked()
+                {
+                    let now = Local::now().date_naive();
+                    self.selected_date = now;
+                    self.calendar_year = now.year();
+                    self.calendar_month = now.month();
+                    self.calendar_picker_open = false;
+                }
+                ui.add_space(8.0);
+                if widgets::icon_button(ui, "›", ButtonKind::Ghost, 34.0)
+                    .on_hover_text(tr.next_month_hint)
+                    .clicked()
+                {
+                    if self.calendar_month == 12 {
+                        self.calendar_month = 1;
+                        self.calendar_year += 1;
+                    } else {
+                        self.calendar_month += 1;
+                    }
+                    self.calendar_picker_open = false;
+                }
+                let month_response = month_year_button(
+                    ui,
+                    &tr.month_name_cap(self.calendar_month),
+                    self.calendar_year,
+                    year_anim,
+                )
+                .on_hover_text(tr.month_picker_hint);
+                if month_response.clicked() {
+                    self.calendar_picker_open = !self.calendar_picker_open;
+                    self.calendar_picker_year = self.calendar_year;
+                    self.calendar_picker_transition = None;
+                }
+                month_button_rect = Some(month_response.rect);
+                if widgets::icon_button(ui, "‹", ButtonKind::Ghost, 34.0)
+                    .on_hover_text(tr.prev_month_hint)
+                    .clicked()
+                {
+                    if self.calendar_month == 1 {
+                        self.calendar_month = 12;
+                        self.calendar_year -= 1;
+                    } else {
+                        self.calendar_month -= 1;
+                    }
+                    self.calendar_picker_open = false;
+                }
+            };
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(tr.calendar_title)
@@ -4769,8 +4933,9 @@ impl RemindersApp {
                                                             ui.add_space(8.0);
                                                         }
                                                     }
-                                                    ui.horizontal(|ui| {
-                                                        ui.spacing_mut().item_spacing.x = 6.0;
+                                                    ui.horizontal_wrapped(|ui| {
+                                                        ui.spacing_mut().item_spacing =
+                                                            vec2(6.0, 4.0);
                                                         widgets::chip(
                                                             ui,
                                                             &tr.format_time_with(
@@ -4903,23 +5068,40 @@ impl RemindersApp {
         let time_format = self.store.settings.time_format;
         let today = Local::now().date_naive();
         let total_events = self.store.calendar_events.len();
+        let compact = is_mobile_ui(ctx);
 
-        ui.horizontal(|ui| {
+        if compact {
             ui.label(
                 RichText::new(tr.calendars_title)
                     .font(theme::bold(25.0))
                     .color(theme::p().text),
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                widgets::chip(
-                    ui,
-                    &format!("📅  {}", tr.events_count(total_events)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
+            ui.add_space(6.0);
+            widgets::chip(
+                ui,
+                &format!("📅  {}", tr.events_count(total_events)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
+        } else {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(tr.calendars_title)
+                        .font(theme::bold(25.0))
+                        .color(theme::p().text),
                 );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    widgets::chip(
+                        ui,
+                        &format!("📅  {}", tr.events_count(total_events)),
+                        theme::p().muted,
+                        theme::p().surface,
+                        Some(theme::p().border),
+                    );
+                });
             });
-        });
+        }
         ui.add_space(3.0);
         widgets::selectable_label(
             ui,
@@ -4952,14 +5134,15 @@ impl RemindersApp {
                 egui::Frame::new()
                     .fill(theme::p().surface)
                     .corner_radius(theme::rounded(14))
-                    .inner_margin(Margin::symmetric(16, 14))
+                    .inner_margin(Margin::symmetric(if compact { 12 } else { 16 }, 14))
                     .stroke(Stroke::new(1.0, theme::p().border))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         modal_label(ui, tr.import_url_label);
                         widgets::text_input(ui, &mut self.calendar_url, tr.import_url_hint);
                         ui.add_space(8.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                             let label = if self.calendar_fetching {
                                 tr.import_fetching
                             } else {
@@ -5031,16 +5214,20 @@ impl RemindersApp {
                     egui::Frame::new()
                         .fill(theme::p().surface)
                         .corner_radius(theme::rounded(14))
-                        .inner_margin(Margin::symmetric(16, 14))
+                        .inner_margin(Margin::symmetric(if compact { 12 } else { 16 }, 14))
                         .stroke(Stroke::new(1.0, theme::p().border))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-                                ui.label(
-                                    RichText::new(pack.name)
-                                        .font(theme::semibold(15.0))
-                                        .color(theme::p().text),
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(pack.name)
+                                            .font(theme::semibold(15.0))
+                                            .color(theme::p().text),
+                                    )
+                                    .wrap(),
                                 );
                                 if active {
                                     widgets::chip(
@@ -5063,29 +5250,28 @@ impl RemindersApp {
                                 .wrap(),
                             );
                             ui.add_space(8.0);
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                                if widgets::chip_link_expand(
-                                    ui,
-                                    &tr.events_count(pack.events.len()),
-                                    expanded,
-                                    theme::p().muted,
-                                    theme::p().surface_2,
-                                    theme::p().surface_3,
-                                )
-                                .clicked()
-                                {
-                                    toggle_pack = Some(pack.id.to_string());
-                                }
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if compact {
+                                ui.horizontal_wrapped(|ui| {
                                     ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    if widgets::chip_link_expand(
+                                        ui,
+                                        &tr.events_count(pack.events.len()),
+                                        expanded,
+                                        theme::p().muted,
+                                        theme::p().surface_2,
+                                        theme::p().surface_3,
+                                    )
+                                    .clicked()
+                                    {
+                                        toggle_pack = Some(pack.id.to_string());
+                                    }
                                     if active {
                                         if widgets::button_sized(
                                             ui,
                                             tr.builtin_deactivate,
                                             ButtonKind::Secondary,
-                                            32.0,
-                                            12.0,
+                                            34.0,
+                                            12.5,
                                         )
                                         .clicked()
                                         {
@@ -5095,8 +5281,8 @@ impl RemindersApp {
                                         ui,
                                         tr.builtin_activate,
                                         ButtonKind::Primary,
-                                        32.0,
-                                        12.0,
+                                        34.0,
+                                        12.5,
                                     )
                                     .clicked()
                                     {
@@ -5106,15 +5292,74 @@ impl RemindersApp {
                                         ui,
                                         tr.builtin_remove,
                                         ButtonKind::DangerGhost,
-                                        32.0,
-                                        12.0,
+                                        34.0,
+                                        12.5,
                                     )
                                     .clicked()
                                     {
                                         remove_pack = Some(pack.id.to_string());
                                     }
                                 });
-                            });
+                            } else {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                        if active {
+                                            if widgets::button_sized(
+                                                ui,
+                                                tr.builtin_deactivate,
+                                                ButtonKind::Secondary,
+                                                32.0,
+                                                12.0,
+                                            )
+                                            .clicked()
+                                            {
+                                                deactivate_pack = Some(pack.id.to_string());
+                                            }
+                                        } else if widgets::button_sized(
+                                            ui,
+                                            tr.builtin_activate,
+                                            ButtonKind::Primary,
+                                            32.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            activate_pack = Some(pack.id.to_string());
+                                        }
+                                        if widgets::button_sized(
+                                            ui,
+                                            tr.builtin_remove,
+                                            ButtonKind::DangerGhost,
+                                            32.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            remove_pack = Some(pack.id.to_string());
+                                        }
+                                        ui.with_layout(
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                                if widgets::chip_link_expand(
+                                                    ui,
+                                                    &tr.events_count(pack.events.len()),
+                                                    expanded,
+                                                    theme::p().muted,
+                                                    theme::p().surface_2,
+                                                    theme::p().surface_3,
+                                                )
+                                                .clicked()
+                                                {
+                                                    toggle_pack = Some(pack.id.to_string());
+                                                }
+                                            },
+                                        );
+                                    });
+                                });
+                            }
                             if expanded {
                                 ui.add_space(10.0);
                                 ui.separator();
@@ -5321,110 +5566,87 @@ impl RemindersApp {
                         .into_iter()
                         .cloned()
                         .collect();
+                    let compact = is_mobile_ui(ctx);
                     for event in &events {
+                        let display_date = match event_sort {
+                            EventSort::Upcoming => event.next_occurrence(today),
+                            EventSort::MonthAscending => event
+                                .date_in_year(today.year())
+                                .or_else(|| event.next_occurrence(today)),
+                        };
+                        let date_text = display_date
+                            .map(|d| tr.format_date_short_with(d, date_format))
+                            .unwrap_or_else(|| tr.every_year.to_string());
+                        let date_line = format!(
+                            "{}  •  {}",
+                            date_text,
+                            tr.format_time_with(event.hour, event.minute, time_format)
+                        );
+                        let calendar_tag = event
+                            .calendar
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|tag| !tag.is_empty());
+                        let source = tr.event_source(event.source.as_deref());
                         egui::Frame::new()
                             .fill(theme::p().surface)
                             .corner_radius(theme::rounded(14))
-                            .inner_margin(Margin::symmetric(14, 12))
+                            .inner_margin(Margin::symmetric(if compact { 12 } else { 14 }, 12))
                             .stroke(Stroke::new(1.0, theme::p().border))
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
-                                ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
-                                    // Os botões ocupam primeiro a lateral direita; o
-                                    // conteúdo recebe apenas a largura restante e
-                                    // quebra linha antes de alcançá-los.
-                                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.delete_confirm,
-                                        ButtonKind::DangerGhost,
-                                        30.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        delete_event = Some(event.id);
-                                    }
-                                    if widgets::button_sized(
-                                        ui,
-                                        tr.edit,
-                                        ButtonKind::Secondary,
-                                        30.0,
-                                        12.0,
-                                    )
-                                    .clicked()
-                                    {
-                                        edit_event = Some(event.id);
-                                    }
-                                    ui.with_layout(Layout::left_to_right(Align::TOP), |ui| {
-                                        if let Some(url) = &event.image {
-                                            if let Some(texture) = self.texture_for_image(ctx, url)
+                                if compact {
+                                    if let Some(url) = &event.image {
+                                        if let Some(texture) = self.texture_for_image(ctx, url) {
+                                            let width = ui.available_width();
+                                            let height = (width * 9.0 / 16.0).clamp(110.0, 170.0);
+                                            if draw_cover_image(ui, &texture, vec2(width, height))
+                                                .clicked()
                                             {
-                                                if draw_cover_image(ui, &texture, vec2(96.0, 60.0))
-                                                    .clicked()
-                                                {
-                                                    preview_image = Some(ImagePreview {
-                                                        texture: texture.clone(),
-                                                        title: event.title.clone(),
-                                                    });
-                                                }
-                                                ui.add_space(4.0);
+                                                preview_image = Some(ImagePreview {
+                                                    texture: texture.clone(),
+                                                    title: event.title.clone(),
+                                                });
                                             }
+                                            ui.add_space(8.0);
                                         }
-                                        ui.vertical(|ui| {
-                                            widgets::selectable_label(
-                                                ui,
-                                                Label::new(
-                                                    RichText::new(&event.title)
-                                                        .font(theme::semibold(14.0))
-                                                        .color(theme::p().text),
-                                                )
-                                                .wrap(),
-                                            );
-                                            let display_date = match event_sort {
-                                                EventSort::Upcoming => event.next_occurrence(today),
-                                                EventSort::MonthAscending => event
-                                                    .date_in_year(today.year())
-                                                    .or_else(|| event.next_occurrence(today)),
-                                            };
-                                            let date_text = display_date
-                                                .map(|d| tr.format_date_short_with(d, date_format))
-                                                .unwrap_or_else(|| tr.every_year.to_string());
-                                            widgets::selectable_label(
-                                                ui,
-                                                Label::new(
-                                                    RichText::new(format!(
-                                                        "{}  •  {}",
-                                                        date_text,
-                                                        tr.format_time_with(
-                                                            event.hour,
-                                                            event.minute,
-                                                            time_format
-                                                        )
-                                                    ))
-                                                    .font(theme::regular(12.0))
-                                                    .color(theme::p().accent_hover),
-                                                )
-                                                .wrap(),
-                                            );
-                                            if !event.description.is_empty() {
-                                                widgets::selectable_label(
-                                                    ui,
-                                                    Label::new(
-                                                        RichText::new(&event.description)
-                                                            .font(theme::regular(12.0))
-                                                            .color(theme::p().muted),
-                                                    )
-                                                    .wrap(),
-                                                );
-                                            }
-                                            if let Some(calendar) = event
-                                                .calendar
-                                                .as_deref()
-                                                .map(str::trim)
-                                                .filter(|tag| !tag.is_empty())
-                                            {
-                                                ui.add_space(3.0);
+                                    }
+                                    widgets::selectable_label(
+                                        ui,
+                                        Label::new(
+                                            RichText::new(&event.title)
+                                                .font(theme::semibold(14.5))
+                                                .color(theme::p().text),
+                                        )
+                                        .wrap(),
+                                    );
+                                    ui.add_space(2.0);
+                                    widgets::selectable_label(
+                                        ui,
+                                        Label::new(
+                                            RichText::new(&date_line)
+                                                .font(theme::regular(12.0))
+                                                .color(theme::p().accent_hover),
+                                        )
+                                        .wrap(),
+                                    );
+                                    if !event.description.is_empty() {
+                                        ui.add_space(3.0);
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(&event.description)
+                                                    .font(theme::regular(12.5))
+                                                    .color(theme::p().muted),
+                                            )
+                                            .wrap(),
+                                        );
+                                    }
+                                    if calendar_tag.is_some() || source.is_some() {
+                                        ui.add_space(6.0);
+                                        ui.horizontal_wrapped(|ui| {
+                                            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                                            if let Some(calendar) = calendar_tag {
                                                 widgets::chip(
                                                     ui,
                                                     &format!("📅  {calendar}"),
@@ -5433,21 +5655,145 @@ impl RemindersApp {
                                                     Some(theme::alpha(theme::p().accent, 70)),
                                                 );
                                             }
-                                            if let Some(source) =
-                                                tr.event_source(event.source.as_deref())
-                                            {
-                                                ui.add_space(3.0);
+                                            if let Some(source) = &source {
                                                 widgets::chip(
                                                     ui,
-                                                    &source,
+                                                    source,
                                                     theme::p().muted,
                                                     theme::p().surface_2,
                                                     Some(theme::p().border),
                                                 );
                                             }
                                         });
+                                    }
+                                    ui.add_space(8.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                        if widgets::button_sized(
+                                            ui,
+                                            &format!("✎  {}", tr.edit),
+                                            ButtonKind::Secondary,
+                                            34.0,
+                                            12.5,
+                                        )
+                                        .clicked()
+                                        {
+                                            edit_event = Some(event.id);
+                                        }
+                                        if widgets::button_sized(
+                                            ui,
+                                            &format!("🗑  {}", tr.delete_confirm),
+                                            ButtonKind::DangerGhost,
+                                            34.0,
+                                            12.5,
+                                        )
+                                        .clicked()
+                                        {
+                                            delete_event = Some(event.id);
+                                        }
                                     });
-                                });
+                                } else {
+                                    ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                                        // Os botões ocupam primeiro a lateral direita; o
+                                        // conteúdo recebe apenas a largura restante e
+                                        // quebra linha antes de alcançá-los.
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                        if widgets::button_sized(
+                                            ui,
+                                            tr.delete_confirm,
+                                            ButtonKind::DangerGhost,
+                                            30.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            delete_event = Some(event.id);
+                                        }
+                                        if widgets::button_sized(
+                                            ui,
+                                            tr.edit,
+                                            ButtonKind::Secondary,
+                                            30.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            edit_event = Some(event.id);
+                                        }
+                                        ui.with_layout(Layout::left_to_right(Align::TOP), |ui| {
+                                            if let Some(url) = &event.image {
+                                                if let Some(texture) =
+                                                    self.texture_for_image(ctx, url)
+                                                {
+                                                    if draw_cover_image(
+                                                        ui,
+                                                        &texture,
+                                                        vec2(96.0, 60.0),
+                                                    )
+                                                    .clicked()
+                                                    {
+                                                        preview_image = Some(ImagePreview {
+                                                            texture: texture.clone(),
+                                                            title: event.title.clone(),
+                                                        });
+                                                    }
+                                                    ui.add_space(4.0);
+                                                }
+                                            }
+                                            ui.vertical(|ui| {
+                                                widgets::selectable_label(
+                                                    ui,
+                                                    Label::new(
+                                                        RichText::new(&event.title)
+                                                            .font(theme::semibold(14.0))
+                                                            .color(theme::p().text),
+                                                    )
+                                                    .wrap(),
+                                                );
+                                                widgets::selectable_label(
+                                                    ui,
+                                                    Label::new(
+                                                        RichText::new(&date_line)
+                                                            .font(theme::regular(12.0))
+                                                            .color(theme::p().accent_hover),
+                                                    )
+                                                    .wrap(),
+                                                );
+                                                if !event.description.is_empty() {
+                                                    widgets::selectable_label(
+                                                        ui,
+                                                        Label::new(
+                                                            RichText::new(&event.description)
+                                                                .font(theme::regular(12.0))
+                                                                .color(theme::p().muted),
+                                                        )
+                                                        .wrap(),
+                                                    );
+                                                }
+                                                if let Some(calendar) = calendar_tag {
+                                                    ui.add_space(3.0);
+                                                    widgets::chip(
+                                                        ui,
+                                                        &format!("📅  {calendar}"),
+                                                        theme::p().accent_hover,
+                                                        theme::accent_soft(),
+                                                        Some(theme::alpha(theme::p().accent, 70)),
+                                                    );
+                                                }
+                                                if let Some(source) = &source {
+                                                    ui.add_space(3.0);
+                                                    widgets::chip(
+                                                        ui,
+                                                        source,
+                                                        theme::p().muted,
+                                                        theme::p().surface_2,
+                                                        Some(theme::p().border),
+                                                    );
+                                                }
+                                            });
+                                        });
+                                    });
+                                }
                             });
                         ui.add_space(8.0);
                     }
@@ -5710,21 +6056,27 @@ impl RemindersApp {
                                 .and_then(|url| self.texture_for_image(ctx, url)),
                             NotificationKind::Reminder => None,
                         };
+                        let compact = is_mobile_ui(ctx);
+                        let chip_label = if record.kind == NotificationKind::FreeGame {
+                            tr.notification_kind_label(record.kind).to_string()
+                        } else {
+                            format!("{glyph}  {}", tr.notification_kind_label(record.kind))
+                        };
                         egui::Frame::new()
                             .fill(theme::p().surface)
                             .corner_radius(theme::rounded(14))
-                            .inner_margin(Margin::symmetric(14, 12))
+                            .inner_margin(Margin::symmetric(if compact { 12 } else { 14 }, 12))
                             .stroke(Stroke::new(1.0, theme::p().border))
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
-                                ui.horizontal_top(|ui| {
+                                if compact {
                                     let thumb = notification_thumb_ui(
                                         ui,
                                         texture.as_ref(),
                                         glyph,
                                         fg,
                                         bg,
-                                        vec2(124.0, 86.0),
+                                        vec2(104.0, 72.0),
                                     );
                                     if thumb.clicked() {
                                         if let Some(texture) = &texture {
@@ -5734,55 +6086,42 @@ impl RemindersApp {
                                             });
                                         }
                                     }
-                                    ui.add_space(12.0);
-                                    ui.vertical(|ui| {
-                                        ui.set_width(ui.available_width());
-                                        let chip_label =
-                                            if record.kind == NotificationKind::FreeGame {
-                                                tr.notification_kind_label(record.kind).to_string()
-                                            } else {
-                                                format!(
-                                                    "{glyph}  {}",
-                                                    tr.notification_kind_label(record.kind)
-                                                )
-                                            };
-                                        ui.horizontal(|ui| {
-                                            widgets::category_chip(
-                                                ui,
-                                                &chip_label,
-                                                fg,
-                                                bg,
-                                                Some(stroke_color),
-                                            );
-                                            ui.with_layout(
-                                                Layout::right_to_left(Align::Center),
-                                                |ui| {
-                                                    if widgets::button_sized(
-                                                        ui,
-                                                        &format!("🗑  {}", tr.history_remove),
-                                                        ButtonKind::DangerGhost,
-                                                        26.0,
-                                                        11.5,
-                                                    )
-                                                    .clicked()
-                                                    {
-                                                        remove_id = Some(record.id);
-                                                    }
-                                                },
-                                            );
-                                        });
-                                        ui.add_space(6.0);
-                                        widgets::selectable_label(
+                                    ui.add_space(8.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                        widgets::category_chip(
                                             ui,
-                                            Label::new(
-                                                RichText::new(&record.title)
-                                                    .font(theme::semibold(14.5))
-                                                    .color(theme::p().text),
-                                            )
-                                            .wrap(),
+                                            &chip_label,
+                                            fg,
+                                            bg,
+                                            Some(stroke_color),
                                         );
-                                        ui.add_space(2.0);
-                                        ui.label(
+                                        if widgets::button_sized(
+                                            ui,
+                                            &format!("🗑  {}", tr.history_remove),
+                                            ButtonKind::DangerGhost,
+                                            30.0,
+                                            12.0,
+                                        )
+                                        .clicked()
+                                        {
+                                            remove_id = Some(record.id);
+                                        }
+                                    });
+                                    ui.add_space(6.0);
+                                    widgets::selectable_label(
+                                        ui,
+                                        Label::new(
+                                            RichText::new(&record.title)
+                                                .font(theme::semibold(14.5))
+                                                .color(theme::p().text),
+                                        )
+                                        .wrap(),
+                                    );
+                                    ui.add_space(2.0);
+                                    widgets::selectable_label(
+                                        ui,
+                                        Label::new(
                                             RichText::new(tr.format_local_full_with(
                                                 record.occurred_at,
                                                 date_format,
@@ -5790,42 +6129,144 @@ impl RemindersApp {
                                             ))
                                             .font(theme::regular(12.0))
                                             .color(theme::p().muted),
+                                        )
+                                        .wrap(),
+                                    );
+                                    if !record.body.trim().is_empty() {
+                                        ui.add_space(5.0);
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(&record.body)
+                                                    .font(theme::regular(13.0))
+                                                    .color(theme::p().text_soft),
+                                            )
+                                            .wrap(),
                                         );
-                                        if !record.body.trim().is_empty() {
-                                            ui.add_space(5.0);
+                                    }
+                                    if let Some(link) = record
+                                        .link
+                                        .as_deref()
+                                        .map(str::trim)
+                                        .filter(|link| !link.is_empty())
+                                    {
+                                        ui.add_space(6.0);
+                                        let shown = display_link(link);
+                                        if widgets::chip_link(
+                                            ui,
+                                            &format!("🔗  {shown}"),
+                                            theme::p().cyan,
+                                            theme::cyan_soft(),
+                                            theme::alpha(theme::p().cyan, 54),
+                                        )
+                                        .on_hover_text(tr.open_link_hint)
+                                        .clicked()
+                                        {
+                                            open_link = Some(link.to_string());
+                                        }
+                                    }
+                                } else {
+                                    ui.horizontal_top(|ui| {
+                                        let thumb = notification_thumb_ui(
+                                            ui,
+                                            texture.as_ref(),
+                                            glyph,
+                                            fg,
+                                            bg,
+                                            vec2(124.0, 86.0),
+                                        );
+                                        if thumb.clicked() {
+                                            if let Some(texture) = &texture {
+                                                preview_image = Some(ImagePreview {
+                                                    texture: texture.clone(),
+                                                    title: record.title.clone(),
+                                                });
+                                            }
+                                        }
+                                        ui.add_space(12.0);
+                                        ui.vertical(|ui| {
+                                            ui.set_width(ui.available_width());
+                                            ui.horizontal(|ui| {
+                                                widgets::category_chip(
+                                                    ui,
+                                                    &chip_label,
+                                                    fg,
+                                                    bg,
+                                                    Some(stroke_color),
+                                                );
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        if widgets::button_sized(
+                                                            ui,
+                                                            &format!("🗑  {}", tr.history_remove),
+                                                            ButtonKind::DangerGhost,
+                                                            26.0,
+                                                            11.5,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            remove_id = Some(record.id);
+                                                        }
+                                                    },
+                                                );
+                                            });
+                                            ui.add_space(6.0);
                                             widgets::selectable_label(
                                                 ui,
                                                 Label::new(
-                                                    RichText::new(&record.body)
-                                                        .font(theme::regular(13.0))
-                                                        .color(theme::p().text_soft),
+                                                    RichText::new(&record.title)
+                                                        .font(theme::semibold(14.5))
+                                                        .color(theme::p().text),
                                                 )
                                                 .wrap(),
                                             );
-                                        }
-                                        if let Some(link) = record
-                                            .link
-                                            .as_deref()
-                                            .map(str::trim)
-                                            .filter(|link| !link.is_empty())
-                                        {
-                                            ui.add_space(6.0);
-                                            let shown = display_link(link);
-                                            if widgets::chip_link(
-                                                ui,
-                                                &format!("🔗  {shown}"),
-                                                theme::p().cyan,
-                                                theme::cyan_soft(),
-                                                theme::alpha(theme::p().cyan, 54),
-                                            )
-                                            .on_hover_text(tr.open_link_hint)
-                                            .clicked()
-                                            {
-                                                open_link = Some(link.to_string());
+                                            ui.add_space(2.0);
+                                            ui.label(
+                                                RichText::new(tr.format_local_full_with(
+                                                    record.occurred_at,
+                                                    date_format,
+                                                    time_format,
+                                                ))
+                                                .font(theme::regular(12.0))
+                                                .color(theme::p().muted),
+                                            );
+                                            if !record.body.trim().is_empty() {
+                                                ui.add_space(5.0);
+                                                widgets::selectable_label(
+                                                    ui,
+                                                    Label::new(
+                                                        RichText::new(&record.body)
+                                                            .font(theme::regular(13.0))
+                                                            .color(theme::p().text_soft),
+                                                    )
+                                                    .wrap(),
+                                                );
                                             }
-                                        }
+                                            if let Some(link) = record
+                                                .link
+                                                .as_deref()
+                                                .map(str::trim)
+                                                .filter(|link| !link.is_empty())
+                                            {
+                                                ui.add_space(6.0);
+                                                let shown = display_link(link);
+                                                if widgets::chip_link(
+                                                    ui,
+                                                    &format!("🔗  {shown}"),
+                                                    theme::p().cyan,
+                                                    theme::cyan_soft(),
+                                                    theme::alpha(theme::p().cyan, 54),
+                                                )
+                                                .on_hover_text(tr.open_link_hint)
+                                                .clicked()
+                                                {
+                                                    open_link = Some(link.to_string());
+                                                }
+                                            }
+                                        });
                                     });
-                                });
+                                }
                             });
                         ui.add_space(8.0);
                     }
@@ -5880,6 +6321,7 @@ impl RemindersApp {
         let mut open_url: Option<String> = None;
         let mut preview_image: Option<ImagePreview> = None;
 
+        let mobile_layout = is_mobile_ui(ctx);
         let control_height = 38.0;
         let control_font = 13.0;
         let mut free_games_left_controls = |ui: &mut Ui| {
@@ -5895,7 +6337,7 @@ impl RemindersApp {
             if widgets::button_sized(
                 ui,
                 &format!("🌐  {}", tr.free_games_online_title),
-                ButtonKind::Primary,
+                ButtonKind::Secondary,
                 control_height,
                 control_font,
             )
@@ -5910,20 +6352,6 @@ impl RemindersApp {
             } else {
                 tr.free_games_refresh
             };
-            // Controls are laid out right-to-left, so the last added item is
-            // the leftmost one: last checked, refresh.
-            if widgets::button_sized(
-                ui,
-                &format!("🔄  {label}"),
-                ButtonKind::Secondary,
-                control_height,
-                control_font,
-            )
-            .clicked()
-                && !self.free_games_fetching
-            {
-                refresh = true;
-            }
             let last_checked_label = format!("📌  {}", tr.free_games_last_checked);
             let loading_first = self.free_games_fetching && self.free_games_last_checked.is_none();
             let (status_text, status_color) = if loading_first {
@@ -5936,6 +6364,55 @@ impl RemindersApp {
             } else {
                 (tr.free_games_never_checked.to_string(), theme::p().muted)
             };
+            if mobile_layout {
+                if widgets::button_full(
+                    ui,
+                    &format!("🔄  {label}"),
+                    ButtonKind::Primary,
+                    control_height,
+                )
+                .clicked()
+                    && !self.free_games_fetching
+                {
+                    refresh = true;
+                }
+                ui.add_space(8.0);
+                if widgets::button_full(
+                    ui,
+                    &last_checked_label,
+                    ButtonKind::Secondary,
+                    control_height,
+                )
+                .clicked()
+                {
+                    open_last_checked_info = true;
+                }
+                ui.add_space(4.0);
+                widgets::selectable_label(
+                    ui,
+                    Label::new(
+                        RichText::new(status_text)
+                            .font(theme::regular(12.0))
+                            .color(status_color),
+                    )
+                    .wrap(),
+                );
+                return;
+            }
+            // Controls are laid out right-to-left, so the last added item is
+            // the leftmost one: last checked, refresh.
+            if widgets::button_sized(
+                ui,
+                &format!("🔄  {label}"),
+                ButtonKind::Primary,
+                control_height,
+                control_font,
+            )
+            .clicked()
+                && !self.free_games_fetching
+            {
+                refresh = true;
+            }
             let button_width = ui
                 .painter()
                 .layout_no_wrap(
@@ -5975,24 +6452,20 @@ impl RemindersApp {
                 },
             );
         };
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new(tr.free_games_title)
-                        .font(theme::bold(25.0))
-                        .color(theme::p().text),
-                );
-            });
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                widgets::chip(
-                    ui,
-                    &format!("🎁  {}", tr.free_games_active_count(active_count)),
-                    theme::p().muted,
-                    theme::p().surface,
-                    Some(theme::p().border),
-                );
-            });
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            ui.label(
+                RichText::new(tr.free_games_title)
+                    .font(theme::bold(25.0))
+                    .color(theme::p().text),
+            );
+            widgets::chip(
+                ui,
+                &format!("🎁  {}", tr.free_games_active_count(active_count)),
+                theme::p().muted,
+                theme::p().surface,
+                Some(theme::p().border),
+            );
         });
         ui.add_space(4.0);
         widgets::selectable_label(
@@ -6006,14 +6479,23 @@ impl RemindersApp {
         );
 
         ui.add_space(12.0);
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-            free_games_left_controls(ui);
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+        if mobile_layout {
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-                free_games_right_controls(ui);
+                free_games_left_controls(ui);
             });
-        });
+            ui.add_space(8.0);
+            free_games_right_controls(ui);
+        } else {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                free_games_left_controls(ui);
+                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                    free_games_right_controls(ui);
+                });
+            });
+        }
         if open_online {
             self.free_games_online_open = true;
         }
@@ -6340,13 +6822,14 @@ fn reminder_card_ui(
         Stroke::new(1.0, palette.border)
     };
     let due_soft = theme::alpha(palette.danger, if palette.dark { 46 } else { 34 });
+    let compact = ui.available_width() < 560.0;
 
     let mut action: Option<CardAction> = None;
 
     egui::Frame::new()
         .fill(fill)
         .corner_radius(theme::rounded(16))
-        .inner_margin(Margin::same(18))
+        .inner_margin(Margin::same(if compact { 13 } else { 18 }))
         .stroke(stroke)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -6362,47 +6845,67 @@ fn reminder_card_ui(
                     ("🔔", theme::p().accent_hover, theme::accent_soft())
                 };
                 reminder_badge(ui, badge_glyph, badge_fg, badge_bg);
-                ui.add_space(6.0);
+                ui.add_space(if compact { 4.0 } else { 6.0 });
 
                 ui.vertical(|ui| {
+                    let (pill_bg, pill_fg) = if completed {
+                        (palette.success, palette.success_fg)
+                    } else if due {
+                        (due_soft, palette.danger_bright)
+                    } else if paused {
+                        (theme::p().surface_2, theme::p().muted)
+                    } else {
+                        (theme::accent_soft(), theme::p().accent_hover)
+                    };
+                    let title_color = if paused || completed {
+                        theme::p().text_soft
+                    } else {
+                        theme::p().text
+                    };
                     // Linha do título + pill de status
-                    let row_width = ui.available_width();
-                    ui.horizontal(|ui| {
-                        ui.set_width(row_width);
-                        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                            let (pill_bg, pill_fg) = if completed {
-                                (palette.success, palette.success_fg)
-                            } else if due {
-                                (due_soft, palette.danger_bright)
-                            } else if paused {
-                                (theme::p().surface_2, theme::p().muted)
-                            } else {
-                                (theme::accent_soft(), theme::p().accent_hover)
-                            };
-                            widgets::pill(ui, &reminder.status_label(now, tr), pill_bg, pill_fg);
-                            ui.add_space(4.0);
-                            let title_width = ui.available_width().max(80.0);
-                            ui.allocate_ui_with_layout(
-                                vec2(title_width, 24.0),
-                                Layout::top_down(Align::Min),
-                                |ui| {
-                                    widgets::selectable_label(
-                                        ui,
-                                        Label::new(
-                                            RichText::new(&reminder.title)
-                                                .font(theme::semibold(16.5))
-                                                .color(if paused || completed {
-                                                    theme::p().text_soft
-                                                } else {
-                                                    theme::p().text
-                                                }),
-                                        )
-                                        .wrap(),
-                                    );
-                                },
-                            );
+                    if compact {
+                        widgets::selectable_label(
+                            ui,
+                            Label::new(
+                                RichText::new(&reminder.title)
+                                    .font(theme::semibold(16.5))
+                                    .color(title_color),
+                            )
+                            .wrap(),
+                        );
+                        ui.add_space(5.0);
+                        widgets::pill(ui, &reminder.status_label(now, tr), pill_bg, pill_fg);
+                    } else {
+                        let row_width = ui.available_width();
+                        ui.horizontal(|ui| {
+                            ui.set_width(row_width);
+                            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                widgets::pill(
+                                    ui,
+                                    &reminder.status_label(now, tr),
+                                    pill_bg,
+                                    pill_fg,
+                                );
+                                ui.add_space(4.0);
+                                let title_width = ui.available_width().max(80.0);
+                                ui.allocate_ui_with_layout(
+                                    vec2(title_width, 24.0),
+                                    Layout::top_down(Align::Min),
+                                    |ui| {
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(&reminder.title)
+                                                    .font(theme::semibold(16.5))
+                                                    .color(title_color),
+                                            )
+                                            .wrap(),
+                                        );
+                                    },
+                                );
+                            });
                         });
-                    });
+                    }
 
                     if !reminder.notes.is_empty() {
                         ui.add_space(6.0);
@@ -6501,38 +7004,84 @@ fn reminder_card_ui(
                         } else {
                             theme::p().cyan
                         };
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new(due_text).font(theme::medium(12.5)).color(
-                                if due {
-                                    palette.text_soft
-                                } else {
-                                    palette.muted
-                                },
-                            ));
-                            ui.label(
-                                RichText::new("•")
-                                    .font(theme::regular(12.5))
-                                    .color(theme::p().faint),
-                            );
-                            ui.label(
-                                RichText::new(countdown)
-                                    .font(theme::semibold(12.5))
-                                    .color(countdown_color),
-                            );
-                        });
+                        let due_color = if due {
+                            palette.text_soft
+                        } else {
+                            palette.muted
+                        };
+                        if compact {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(due_text)
+                                            .font(theme::medium(12.5))
+                                            .color(due_color),
+                                    )
+                                    .wrap(),
+                                );
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(countdown)
+                                            .font(theme::semibold(12.5))
+                                            .color(countdown_color),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                        } else {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(due_text)
+                                        .font(theme::medium(12.5))
+                                        .color(due_color),
+                                );
+                                ui.label(
+                                    RichText::new("•")
+                                        .font(theme::regular(12.5))
+                                        .color(theme::p().faint),
+                                );
+                                ui.label(
+                                    RichText::new(countdown)
+                                        .font(theme::semibold(12.5))
+                                        .color(countdown_color),
+                                );
+                            });
+                        }
                     }
 
                     // Ações
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if widgets::icon_button(ui, "🗑", ButtonKind::DangerGhost, 36.0)
-                                .on_hover_text(tr.delete_hint)
+                    if compact {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                            if !completed
+                                && widgets::button_sized(
+                                    ui,
+                                    &format!("✔  {}", tr.checked),
+                                    ButtonKind::Success,
+                                    34.0,
+                                    12.5,
+                                )
+                                .on_hover_text(tr.checked_hint)
                                 .clicked()
                             {
-                                action = Some(CardAction::Delete(reminder.id));
+                                action = Some(CardAction::Check(reminder.id));
+                            }
+                            if widgets::button_sized(
+                                ui,
+                                &format!("✎  {}", tr.edit),
+                                ButtonKind::Secondary,
+                                34.0,
+                                12.5,
+                            )
+                            .clicked()
+                            {
+                                action = Some(CardAction::Edit(reminder.id));
                             }
                             if !completed {
                                 let (pause_glyph, pause_tip) = if reminder.active {
@@ -6540,53 +7089,98 @@ fn reminder_card_ui(
                                 } else {
                                     ("▶", tr.resume_hint)
                                 };
-                                if widgets::icon_button(ui, pause_glyph, ButtonKind::Ghost, 36.0)
+                                if widgets::icon_button(ui, pause_glyph, ButtonKind::Ghost, 34.0)
                                     .on_hover_text(pause_tip)
                                     .clicked()
                                 {
                                     action = Some(CardAction::Toggle(reminder.id));
                                 }
                             }
-                            if widgets::button_sized(
-                                ui,
-                                &format!("✎  {}", tr.edit),
-                                ButtonKind::Secondary,
-                                36.0,
-                                13.0,
-                            )
-                            .clicked()
+                            if widgets::icon_button(ui, "🗑", ButtonKind::DangerGhost, 34.0)
+                                .on_hover_text(tr.delete_hint)
+                                .clicked()
                             {
-                                action = Some(CardAction::Edit(reminder.id));
+                                action = Some(CardAction::Delete(reminder.id));
                             }
-                            if !completed
-                                && widgets::button_sized(
+                            if due && total > 1 {
+                                ui.label(
+                                    RichText::new(tr.alert_progress(
+                                        reminder.notified.max(1).min(total),
+                                        total,
+                                    ))
+                                    .font(theme::medium(12.0))
+                                    .color(theme::p().danger_bright),
+                                );
+                            }
+                        });
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if widgets::icon_button(ui, "🗑", ButtonKind::DangerGhost, 36.0)
+                                    .on_hover_text(tr.delete_hint)
+                                    .clicked()
+                                {
+                                    action = Some(CardAction::Delete(reminder.id));
+                                }
+                                if !completed {
+                                    let (pause_glyph, pause_tip) = if reminder.active {
+                                        ("⏸", tr.pause_hint)
+                                    } else {
+                                        ("▶", tr.resume_hint)
+                                    };
+                                    if widgets::icon_button(
+                                        ui,
+                                        pause_glyph,
+                                        ButtonKind::Ghost,
+                                        36.0,
+                                    )
+                                    .on_hover_text(pause_tip)
+                                    .clicked()
+                                    {
+                                        action = Some(CardAction::Toggle(reminder.id));
+                                    }
+                                }
+                                if widgets::button_sized(
                                     ui,
-                                    &format!("✔  {}", tr.checked),
-                                    ButtonKind::Success,
+                                    &format!("✎  {}", tr.edit),
+                                    ButtonKind::Secondary,
                                     36.0,
                                     13.0,
                                 )
-                                .on_hover_text(tr.checked_hint)
                                 .clicked()
-                            {
-                                action = Some(CardAction::Check(reminder.id));
-                            }
+                                {
+                                    action = Some(CardAction::Edit(reminder.id));
+                                }
+                                if !completed
+                                    && widgets::button_sized(
+                                        ui,
+                                        &format!("✔  {}", tr.checked),
+                                        ButtonKind::Success,
+                                        36.0,
+                                        13.0,
+                                    )
+                                    .on_hover_text(tr.checked_hint)
+                                    .clicked()
+                                {
+                                    action = Some(CardAction::Check(reminder.id));
+                                }
 
-                            if due && total > 1 {
-                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    ui.add_space(2.0);
-                                    ui.label(
-                                        RichText::new(tr.alert_progress(
-                                            reminder.notified.max(1).min(total),
-                                            total,
-                                        ))
-                                        .font(theme::medium(12.0))
-                                        .color(theme::p().danger_bright),
-                                    );
-                                });
-                            }
+                                if due && total > 1 {
+                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                        ui.add_space(2.0);
+                                        ui.label(
+                                            RichText::new(tr.alert_progress(
+                                                reminder.notified.max(1).min(total),
+                                                total,
+                                            ))
+                                            .font(theme::medium(12.0))
+                                            .color(theme::p().danger_bright),
+                                        );
+                                    });
+                                }
+                            });
                         });
-                    });
+                    }
                 });
             });
         });
@@ -7055,11 +7649,18 @@ fn mobile_menu_button(ui: &mut Ui) -> bool {
     response.clicked()
 }
 
-fn modal_frame() -> egui::Frame {
+fn modal_frame(ctx: &Context) -> egui::Frame {
+    let margin = if ctx.content_rect().height() < 300.0 {
+        8
+    } else if is_compact_ui(ctx) {
+        14
+    } else {
+        24
+    };
     egui::Frame::new()
         .fill(theme::p().surface)
         .corner_radius(theme::rounded(18))
-        .inner_margin(Margin::same(24))
+        .inner_margin(Margin::same(margin))
         .stroke(Stroke::new(1.0, theme::p().border_strong))
         .shadow(Shadow {
             offset: [0, 14],
@@ -7070,26 +7671,45 @@ fn modal_frame() -> egui::Frame {
 }
 
 fn modal_label(ui: &mut Ui, text: &str) {
-    ui.label(
-        RichText::new(text)
-            .font(theme::semibold(12.5))
-            .color(theme::p().text_soft),
+    widgets::selectable_label(
+        ui,
+        Label::new(
+            RichText::new(text)
+                .font(theme::semibold(12.5))
+                .color(theme::p().text_soft),
+        )
+        .wrap(),
     );
 }
 
 fn modal_title(ui: &mut Ui, title: &str, subtitle: &str) {
-    ui.label(
-        RichText::new(title)
-            .font(theme::bold(20.0))
-            .color(theme::p().text),
+    let very_short = ui.ctx().content_rect().height() < 300.0;
+    widgets::selectable_label(
+        ui,
+        Label::new(
+            RichText::new(title)
+                .font(theme::bold(if very_short { 17.0 } else { 20.0 }))
+                .color(theme::p().text),
+        )
+        .wrap(),
     );
-    ui.add_space(2.0);
-    ui.label(
-        RichText::new(subtitle)
-            .font(theme::regular(13.0))
-            .color(theme::p().muted),
-    );
-    ui.add_space(16.0);
+    // Mantém a mesma quantidade de widgets/IDs em todos os modos: o campo
+    // focado dentro do ScrollArea não pode perder o foco quando o teclado abre.
+    ui.scope(|ui| {
+        if !very_short {
+            ui.add_space(2.0);
+            widgets::selectable_label(
+                ui,
+                Label::new(
+                    RichText::new(subtitle)
+                        .font(theme::regular(13.0))
+                        .color(theme::p().muted),
+                )
+                .wrap(),
+            );
+        }
+    });
+    ui.add_space(if very_short { 4.0 } else { 16.0 });
 }
 
 impl RemindersApp {
@@ -7109,9 +7729,12 @@ impl RemindersApp {
                 return;
             };
             let is_new = matches!(editor.target, EditorTarget::New);
+            let compact = is_compact_ui(ctx);
+            let very_short = ctx.content_rect().height() < 300.0;
+            let stack_footer = compact && ctx.content_rect().width() < 600.0;
 
             let response = egui::Modal::new(Id::unique("editor-modal"))
-                .frame(modal_frame())
+                .frame(modal_frame(ctx))
                 .backdrop_color(theme::p().backdrop)
                 .show(ctx, |ui| {
                     ui.set_width(modal_width(ctx, 540.0));
@@ -7122,7 +7745,21 @@ impl RemindersApp {
                     }
 
                     // O corpo rola quando o conteúdo não cabe na altura da janela.
-                    let body_max_height = (ctx.content_rect().height() - 224.0).max(200.0);
+                    let body_max_height = (ctx.content_rect().height()
+                        - if very_short {
+                            110.0
+                        } else if compact {
+                            330.0
+                        } else {
+                            224.0
+                        })
+                    .max(if very_short {
+                        40.0
+                    } else if compact {
+                        96.0
+                    } else {
+                        160.0
+                    });
                     ScrollArea::vertical()
                         .id_salt(("editor-scroll", editor.session))
                         .max_height(body_max_height)
@@ -7200,25 +7837,33 @@ impl RemindersApp {
                                                 .color(theme::p().accent_hover),
                                         );
                                         ui.vertical(|ui| {
-                                            ui.label(
-                                                RichText::new(tr.next_reminder_label(
-                                                    &tr.format_local_full_with(
-                                                        next,
-                                                        date_format,
-                                                        time_format,
-                                                    ),
-                                                ))
-                                                .font(theme::semibold(13.5))
-                                                .color(theme::p().text),
+                                            widgets::selectable_label(
+                                                ui,
+                                                Label::new(
+                                                    RichText::new(tr.next_reminder_label(
+                                                        &tr.format_local_full_with(
+                                                            next,
+                                                            date_format,
+                                                            time_format,
+                                                        ),
+                                                    ))
+                                                    .font(theme::semibold(13.5))
+                                                    .color(theme::p().text),
+                                                )
+                                                .wrap(),
                                             );
-                                            ui.label(
-                                                RichText::new(tr.next_preview_sub(
-                                                    &tr.humanize_span(now, next),
-                                                    value,
-                                                    editor.interval_unit,
-                                                ))
-                                                .font(theme::regular(12.5))
-                                                .color(theme::p().text_soft),
+                                            widgets::selectable_label(
+                                                ui,
+                                                Label::new(
+                                                    RichText::new(tr.next_preview_sub(
+                                                        &tr.humanize_span(now, next),
+                                                        value,
+                                                        editor.interval_unit,
+                                                    ))
+                                                    .font(theme::regular(12.5))
+                                                    .color(theme::p().text_soft),
+                                                )
+                                                .wrap(),
                                             );
                                         });
                                     });
@@ -7240,15 +7885,23 @@ impl RemindersApp {
                                     }
                                     ui.add_space(4.0);
                                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                                        ui.label(
-                                            RichText::new(tr.one_time_toggle_title)
-                                                .font(theme::semibold(13.5))
-                                                .color(theme::p().text),
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(tr.one_time_toggle_title)
+                                                    .font(theme::semibold(13.5))
+                                                    .color(theme::p().text),
+                                            )
+                                            .wrap(),
                                         );
-                                        ui.label(
-                                            RichText::new(tr.one_time_toggle_desc)
-                                                .font(theme::regular(12.0))
-                                                .color(theme::p().muted),
+                                        widgets::selectable_label(
+                                            ui,
+                                            Label::new(
+                                                RichText::new(tr.one_time_toggle_desc)
+                                                    .font(theme::regular(12.0))
+                                                    .color(theme::p().muted),
+                                            )
+                                            .wrap(),
                                         );
                                     });
                                 });
@@ -7266,15 +7919,23 @@ impl RemindersApp {
                                         );
                                         ui.add_space(4.0);
                                         ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                                            ui.label(
-                                                RichText::new(tr.repeat_toggle_title)
-                                                    .font(theme::semibold(13.5))
-                                                    .color(theme::p().text),
+                                            widgets::selectable_label(
+                                                ui,
+                                                Label::new(
+                                                    RichText::new(tr.repeat_toggle_title)
+                                                        .font(theme::semibold(13.5))
+                                                        .color(theme::p().text),
+                                                )
+                                                .wrap(),
                                             );
-                                            ui.label(
-                                                RichText::new(tr.repeat_toggle_desc)
-                                                    .font(theme::regular(12.0))
-                                                    .color(theme::p().muted),
+                                            widgets::selectable_label(
+                                                ui,
+                                                Label::new(
+                                                    RichText::new(tr.repeat_toggle_desc)
+                                                        .font(theme::regular(12.0))
+                                                        .color(theme::p().muted),
+                                                )
+                                                .wrap(),
                                             );
                                         });
                                     });
@@ -7335,16 +7996,20 @@ impl RemindersApp {
                                                 );
                                             });
                                             ui.add_space(6.0);
-                                            ui.label(
-                                                RichText::new(tr.repeat_total(
-                                                    1 + editor.repeat_extra.clamp(1, 100),
-                                                    editor.repeat_extra.clamp(1, 100),
-                                                    &tr.humanize_minutes(
-                                                        editor.repeat_every_minutes,
-                                                    ),
-                                                ))
-                                                .font(theme::regular(12.0))
-                                                .color(theme::p().muted),
+                                            widgets::selectable_label(
+                                                ui,
+                                                Label::new(
+                                                    RichText::new(tr.repeat_total(
+                                                        1 + editor.repeat_extra.clamp(1, 100),
+                                                        editor.repeat_extra.clamp(1, 100),
+                                                        &tr.humanize_minutes(
+                                                            editor.repeat_every_minutes,
+                                                        ),
+                                                    ))
+                                                    .font(theme::regular(12.0))
+                                                    .color(theme::p().muted),
+                                                )
+                                                .wrap(),
                                             );
                                         });
                                 }
@@ -7366,42 +8031,71 @@ impl RemindersApp {
                             }
                         });
 
-                    ui.add_space(16.0);
-                    ui.horizontal(|ui| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let save_label = if is_new { tr.save_new } else { tr.save_edit };
-                            if widgets::button_sized(
-                                ui,
-                                save_label,
-                                ButtonKind::Primary,
-                                40.0,
-                                14.0,
-                            )
-                            .clicked()
-                            {
-                                submit = true;
-                            }
-                            if widgets::button_sized(
-                                ui,
-                                tr.cancel,
-                                ButtonKind::Secondary,
-                                40.0,
-                                13.5,
-                            )
-                            .clicked()
-                            {
-                                close = true;
-                            }
-                            #[cfg(not(target_os = "android"))]
-                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                ui.label(
-                                    RichText::new(tr.esc_cancel)
-                                        .font(theme::regular(12.0))
-                                        .color(theme::p().faint),
-                                );
+                    ui.add_space(if very_short { 8.0 } else { 16.0 });
+                    let save_label = if is_new { tr.save_new } else { tr.save_edit };
+                    let footer_button_h = if very_short { 34.0 } else { 40.0 };
+                    if stack_footer {
+                        if widgets::button_full(
+                            ui,
+                            save_label,
+                            ButtonKind::Primary,
+                            footer_button_h,
+                        )
+                        .clicked()
+                        {
+                            submit = true;
+                        }
+                        ui.add_space(6.0);
+                        if widgets::button_full(
+                            ui,
+                            tr.cancel,
+                            ButtonKind::Secondary,
+                            if very_short {
+                                footer_button_h - 2.0
+                            } else {
+                                38.0
+                            },
+                        )
+                        .clicked()
+                        {
+                            close = true;
+                        }
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if widgets::button_sized(
+                                    ui,
+                                    save_label,
+                                    ButtonKind::Primary,
+                                    footer_button_h,
+                                    14.0,
+                                )
+                                .clicked()
+                                {
+                                    submit = true;
+                                }
+                                if widgets::button_sized(
+                                    ui,
+                                    tr.cancel,
+                                    ButtonKind::Secondary,
+                                    footer_button_h,
+                                    13.5,
+                                )
+                                .clicked()
+                                {
+                                    close = true;
+                                }
+                                #[cfg(not(target_os = "android"))]
+                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    ui.label(
+                                        RichText::new(tr.esc_cancel)
+                                            .font(theme::regular(12.0))
+                                            .color(theme::p().faint),
+                                    );
+                                });
                             });
                         });
-                    });
+                    }
                 });
 
             if response.should_close() {
@@ -7433,7 +8127,7 @@ impl RemindersApp {
         let mut cancelled = false;
 
         let response = egui::Modal::new(Id::unique("confirm-delete-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 420.0));
@@ -7529,7 +8223,7 @@ impl RemindersApp {
         let mut choice: Option<ImportChoice> = None;
 
         let response = egui::Modal::new(Id::unique("import-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 470.0));
@@ -7640,7 +8334,7 @@ impl RemindersApp {
         let mut choice: Option<ImportChoice> = None;
 
         let response = egui::Modal::new(Id::unique("calendar-import-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 470.0));
@@ -7760,6 +8454,9 @@ impl RemindersApp {
         let preview_volume = self.store.settings.notification_sounds.volume;
         let today = Local::now().date_naive();
         let is_new = matches!(editor.target, EditorTarget::New);
+        let compact = is_compact_ui(ctx);
+        let very_short = ctx.content_rect().height() < 300.0;
+        let stack_footer = compact && ctx.content_rect().width() < 600.0;
         let mut time_format = tr.resolve_time_format(self.store.settings.time_format);
         let mut time_format_changed = false;
         let mut close = false;
@@ -7775,7 +8472,7 @@ impl RemindersApp {
             .and_then(|url| self.texture_for_image(ctx, url));
 
         let response = egui::Modal::new(Id::unique("event-editor-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 540.0));
@@ -7789,7 +8486,21 @@ impl RemindersApp {
                     );
                 }
 
-                let body_max_height = (ctx.content_rect().height() - 224.0).max(200.0);
+                let body_max_height = (ctx.content_rect().height()
+                    - if very_short {
+                        110.0
+                    } else if compact {
+                        330.0
+                    } else {
+                        224.0
+                    })
+                .max(if very_short {
+                    40.0
+                } else if compact {
+                    96.0
+                } else {
+                    160.0
+                });
                 ScrollArea::vertical()
                     .id_salt(("event-editor-scroll", editor.session))
                     .max_height(body_max_height)
@@ -7863,12 +8574,13 @@ impl RemindersApp {
                         ui.add_space(6.0);
                         ui.scope(|ui| {
                             ui.spacing_mut().interact_size.y = 38.0;
+                            let mode_width = ui.available_width().min(280.0);
                             egui::ComboBox::from_id_salt(("event-date-mode", editor.session))
                                 .selected_text(
                                     RichText::new(event_date_mode_label(tr, editor.date_mode))
                                         .color(theme::p().text),
                                 )
-                                .width(280.0)
+                                .width(mode_width)
                                 .show_ui(ui, |ui| {
                                     for mode in EventDateMode::ALL {
                                         ui.selectable_value(
@@ -7884,7 +8596,8 @@ impl RemindersApp {
                             EventDateMode::Fixed | EventDateMode::JulianFixed => {
                                 ui.scope(|ui| {
                                     ui.spacing_mut().interact_size.y = 38.0;
-                                    ui.horizontal(|ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                                         ui.label(
                                             RichText::new(tr.label_month)
                                                 .font(theme::regular(12.5))
@@ -7898,7 +8611,7 @@ impl RemindersApp {
                                             RichText::new(tr.month_name_cap(editor.month))
                                                 .color(theme::p().text),
                                         )
-                                        .width(150.0)
+                                        .width(if compact { 124.0 } else { 150.0 })
                                         .show_ui(
                                             ui,
                                             |ui| {
@@ -7926,7 +8639,7 @@ impl RemindersApp {
                                                 RichText::new(editor.day.to_string())
                                                     .color(theme::p().text),
                                             )
-                                            .width(90.0)
+                                            .width(if compact { 76.0 } else { 90.0 })
                                             .show_ui(ui, |ui| {
                                                 for day in 1..=max_day {
                                                     ui.selectable_value(
@@ -8093,7 +8806,8 @@ impl RemindersApp {
                             EventDateMode::Hijri => {
                                 ui.scope(|ui| {
                                     ui.spacing_mut().interact_size.y = 38.0;
-                                    ui.horizontal(|ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                                         ui.label(
                                             RichText::new(tr.label_month)
                                                 .font(theme::regular(12.5))
@@ -8107,7 +8821,7 @@ impl RemindersApp {
                                             RichText::new(tr.hijri_month_name(editor.hijri_month))
                                                 .color(theme::p().text),
                                         )
-                                        .width(190.0)
+                                        .width(if compact { 150.0 } else { 190.0 })
                                         .show_ui(
                                             ui,
                                             |ui| {
@@ -8137,7 +8851,7 @@ impl RemindersApp {
                                             RichText::new(editor.hijri_day.to_string())
                                                 .color(theme::p().text),
                                         )
-                                        .width(90.0)
+                                        .width(if compact { 76.0 } else { 90.0 })
                                         .show_ui(
                                             ui,
                                             |ui| {
@@ -8156,7 +8870,8 @@ impl RemindersApp {
                             EventDateMode::ChineseLunar => {
                                 ui.scope(|ui| {
                                     ui.spacing_mut().interact_size.y = 38.0;
-                                    ui.horizontal(|ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                                         ui.label(
                                             RichText::new(tr.label_month)
                                                 .font(theme::regular(12.5))
@@ -8172,7 +8887,7 @@ impl RemindersApp {
                                             )
                                             .color(theme::p().text),
                                         )
-                                        .width(150.0)
+                                        .width(if compact { 124.0 } else { 150.0 })
                                         .show_ui(
                                             ui,
                                             |ui| {
@@ -8202,7 +8917,7 @@ impl RemindersApp {
                                             RichText::new(editor.chinese_day.to_string())
                                                 .color(theme::p().text),
                                         )
-                                        .width(90.0)
+                                        .width(if compact { 76.0 } else { 90.0 })
                                         .show_ui(
                                             ui,
                                             |ui| {
@@ -8273,7 +8988,7 @@ impl RemindersApp {
                         modal_label(ui, tr.label_time);
                         ui.add_space(4.0);
                         let twelve_hour = matches!(time_format, TimeFormat::TwelveHour);
-                        ui.horizontal(|ui| {
+                        let mut time_inputs = |ui: &mut Ui| {
                             if twelve_hour {
                                 let mut hour12 = match editor.hour {
                                     0 => 12,
@@ -8325,31 +9040,41 @@ impl RemindersApp {
                                 );
                                 widgets::time_input(ui, &mut editor.minute, 50.0, 0..=59, true);
                             }
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if widgets::selectable_chip(
-                                    ui,
-                                    tr.time_format_24h_short,
-                                    !twelve_hour,
-                                )
+                        };
+                        let mut format_chips = |ui: &mut Ui| {
+                            if widgets::selectable_chip(ui, tr.time_format_24h_short, !twelve_hour)
                                 .clicked()
-                                    && twelve_hour
-                                {
-                                    time_format = TimeFormat::TwentyFourHour;
-                                    time_format_changed = true;
-                                }
-                                if widgets::selectable_chip(
-                                    ui,
-                                    tr.time_format_12h_short,
-                                    twelve_hour,
-                                )
+                                && twelve_hour
+                            {
+                                time_format = TimeFormat::TwentyFourHour;
+                                time_format_changed = true;
+                            }
+                            if widgets::selectable_chip(ui, tr.time_format_12h_short, twelve_hour)
                                 .clicked()
-                                    && !twelve_hour
-                                {
-                                    time_format = TimeFormat::TwelveHour;
-                                    time_format_changed = true;
-                                }
+                                && !twelve_hour
+                            {
+                                time_format = TimeFormat::TwelveHour;
+                                time_format_changed = true;
+                            }
+                        };
+                        if compact {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                time_inputs(ui);
                             });
-                        });
+                            ui.add_space(4.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                format_chips(ui);
+                            });
+                        } else {
+                            ui.horizontal(|ui| {
+                                time_inputs(ui);
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    format_chips(ui);
+                                });
+                            });
+                        }
                         ui.add_space(6.0);
                         ui.label(
                             RichText::new(tr.event_repeats_note)
@@ -8449,7 +9174,8 @@ impl RemindersApp {
                             }
                             ui.add_space(6.0);
                         }
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                             if widgets::button_sized(
                                 ui,
                                 &format!("🖼  {}", tr.event_image_choose),
@@ -8496,34 +9222,70 @@ impl RemindersApp {
                         }
                     });
 
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let save_label = if is_new {
-                            tr.save_event_new
+                ui.add_space(if very_short { 8.0 } else { 16.0 });
+                let save_label = if is_new {
+                    tr.save_event_new
+                } else {
+                    tr.save_edit
+                };
+                let footer_button_h = if very_short { 34.0 } else { 40.0 };
+                if stack_footer {
+                    if widgets::button_full(ui, save_label, ButtonKind::Primary, footer_button_h)
+                        .clicked()
+                    {
+                        submit = true;
+                    }
+                    ui.add_space(6.0);
+                    if widgets::button_full(
+                        ui,
+                        tr.cancel,
+                        ButtonKind::Secondary,
+                        if very_short {
+                            footer_button_h - 2.0
                         } else {
-                            tr.save_edit
-                        };
-                        if widgets::button_sized(ui, save_label, ButtonKind::Primary, 40.0, 14.0)
+                            38.0
+                        },
+                    )
+                    .clicked()
+                    {
+                        close = true;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(
+                                ui,
+                                save_label,
+                                ButtonKind::Primary,
+                                footer_button_h,
+                                14.0,
+                            )
                             .clicked()
-                        {
-                            submit = true;
-                        }
-                        if widgets::button_sized(ui, tr.cancel, ButtonKind::Secondary, 40.0, 13.5)
+                            {
+                                submit = true;
+                            }
+                            if widgets::button_sized(
+                                ui,
+                                tr.cancel,
+                                ButtonKind::Secondary,
+                                footer_button_h,
+                                13.5,
+                            )
                             .clicked()
-                        {
-                            close = true;
-                        }
-                        #[cfg(not(target_os = "android"))]
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(tr.esc_cancel)
-                                    .font(theme::regular(12.0))
-                                    .color(theme::p().faint),
-                            );
+                            {
+                                close = true;
+                            }
+                            #[cfg(not(target_os = "android"))]
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(tr.esc_cancel)
+                                        .font(theme::regular(12.0))
+                                        .color(theme::p().faint),
+                                );
+                            });
                         });
                     });
-                });
+                }
             });
 
         if response.should_close() {
@@ -8590,7 +9352,7 @@ impl RemindersApp {
         let mut cancelled = false;
 
         let response = egui::Modal::new(Id::unique("confirm-delete-event-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 420.0));
@@ -8668,7 +9430,7 @@ impl RemindersApp {
         let mut cancelled = false;
 
         let response = egui::Modal::new(Id::unique("confirm-remove-pack-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 430.0));
@@ -8733,7 +9495,7 @@ impl RemindersApp {
         let mut cancelled = false;
 
         let response = egui::Modal::new(Id::unique("confirm-clear-history-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 420.0));
@@ -8811,7 +9573,7 @@ impl RemindersApp {
         let mut cancelled = false;
 
         let response = egui::Modal::new(Id::unique("confirm-disable-startup-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 430.0));
@@ -8891,7 +9653,7 @@ impl RemindersApp {
         let mut cancel = false;
 
         let response = egui::Modal::new(Id::unique("calendar-export-picker-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 470.0));
@@ -8983,7 +9745,7 @@ impl RemindersApp {
         let tr = self.tr();
         let mut close = false;
         let response = egui::Modal::new(Id::unique("free-games-online-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 520.0));
@@ -9025,7 +9787,7 @@ impl RemindersApp {
         let tr = self.tr();
         let mut close = false;
         let response = egui::Modal::new(Id::unique("free-games-last-checked-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 520.0));
@@ -9066,8 +9828,10 @@ impl RemindersApp {
         };
         let tr = self.tr();
         let screen = ctx.content_rect();
-        let max_w = (screen.width() - 140.0).clamp(220.0, 1200.0);
-        let max_h = (screen.height() - 200.0).clamp(180.0, 820.0);
+        let edge_margin = if is_compact_ui(ctx) { 32.0 } else { 140.0 };
+        let max_w = (screen.width() - edge_margin).clamp(220.0, 1200.0);
+        let max_h =
+            (screen.height() - if is_compact_ui(ctx) { 240.0 } else { 200.0 }).clamp(180.0, 820.0);
         let tex_size = preview.texture.resolution_vec2();
         let (fit_w, fit_h) = if tex_size.x > 0.0 && tex_size.y > 0.0 {
             let scale = (max_w / tex_size.x).min(max_h / tex_size.y);
@@ -9081,31 +9845,52 @@ impl RemindersApp {
         let fit = vec2(fit_w, fit_h);
         let mut close = false;
 
+        let compact = is_compact_ui(ctx);
         let response = egui::Modal::new(Id::unique("image-preview-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
-                ui.set_width(fit.x.max(300.0));
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
-                            .clicked()
-                        {
-                            close = true;
-                        }
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            widgets::selectable_label(
-                                ui,
-                                Label::new(
-                                    RichText::new(truncate_chars(&preview.title, 70))
-                                        .font(theme::semibold(13.5))
-                                        .color(theme::p().text),
-                                )
-                                .wrap(),
-                            );
+                ui.set_width(if compact {
+                    fit.x.min((ctx.content_rect().width() - 32.0).max(200.0))
+                } else {
+                    fit.x.max(300.0)
+                });
+                if compact {
+                    widgets::selectable_label(
+                        ui,
+                        Label::new(
+                            RichText::new(truncate_chars(&preview.title, 70))
+                                .font(theme::semibold(13.5))
+                                .color(theme::p().text),
+                        )
+                        .wrap(),
+                    );
+                    ui.add_space(8.0);
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 38.0).clicked() {
+                        close = true;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(truncate_chars(&preview.title, 70))
+                                            .font(theme::semibold(13.5))
+                                            .color(theme::p().text),
+                                    )
+                                    .wrap(),
+                                );
+                            });
                         });
                     });
-                });
+                }
                 ui.add_space(10.0);
                 ui.vertical_centered(|ui| {
                     ui.add(
@@ -9159,7 +9944,7 @@ impl RemindersApp {
         let mut show_image = false;
 
         egui::Modal::new(Id::unique("event-popup-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 480.0));
@@ -9187,10 +9972,14 @@ impl RemindersApp {
                     Some(theme::alpha(theme::p().accent, 80)),
                 );
                 ui.add_space(8.0);
-                ui.label(
-                    RichText::new(&event.title)
-                        .font(theme::bold(21.0))
-                        .color(theme::p().text),
+                widgets::selectable_label(
+                    ui,
+                    Label::new(
+                        RichText::new(&event.title)
+                            .font(theme::bold(21.0))
+                            .color(theme::p().text),
+                    )
+                    .wrap(),
                 );
                 ui.add_space(3.0);
                 ui.label(
@@ -9223,26 +10012,43 @@ impl RemindersApp {
                     );
                 }
                 ui.add_space(18.0);
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                if is_compact_ui(ctx) {
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 40.0).clicked() {
+                        close = true;
+                    }
+                    ui.add_space(6.0);
+                    if widgets::button_full(
+                        ui,
+                        &format!("📅  {}", tr.popup_open_calendar),
+                        ButtonKind::Secondary,
+                        40.0,
+                    )
+                    .clicked()
+                    {
+                        open_calendar = true;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                            if widgets::button_sized(
+                                ui,
+                                &format!("📅  {}", tr.popup_open_calendar),
+                                ButtonKind::Secondary,
+                                40.0,
+                                13.5,
+                            )
                             .clicked()
-                        {
-                            close = true;
-                        }
-                        if widgets::button_sized(
-                            ui,
-                            &format!("📅  {}", tr.popup_open_calendar),
-                            ButtonKind::Secondary,
-                            40.0,
-                            13.5,
-                        )
-                        .clicked()
-                        {
-                            open_calendar = true;
-                        }
+                            {
+                                open_calendar = true;
+                            }
+                        });
                     });
-                });
+                }
             });
 
         if show_image {
@@ -9293,7 +10099,7 @@ impl RemindersApp {
         let mut open_link: Option<String> = None;
 
         egui::Modal::new(Id::unique("reminder-popup-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 480.0));
@@ -9314,10 +10120,14 @@ impl RemindersApp {
                     Some(theme::alpha(theme::p().warning, 90)),
                 );
                 ui.add_space(8.0);
-                ui.label(
-                    RichText::new(&item.title)
-                        .font(theme::bold(21.0))
-                        .color(theme::p().text),
+                widgets::selectable_label(
+                    ui,
+                    Label::new(
+                        RichText::new(&item.title)
+                            .font(theme::bold(21.0))
+                            .color(theme::p().text),
+                    )
+                    .wrap(),
                 );
                 if let Some(due) = due {
                     ui.add_space(3.0);
@@ -9374,37 +10184,65 @@ impl RemindersApp {
                     );
                 }
                 ui.add_space(18.0);
-                ui.horizontal(|ui| {
-                    if widgets::button_sized(
-                        ui,
-                        &format!("⏰  {}", tr.popup_reminder_open),
-                        ButtonKind::Secondary,
-                        40.0,
-                        13.5,
-                    )
-                    .clicked()
-                    {
-                        open_reminder = true;
+                if is_compact_ui(ctx) {
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 40.0).clicked() {
+                        close = true;
                     }
-                    if widgets::button_sized(
+                    ui.add_space(6.0);
+                    if widgets::button_full(
                         ui,
                         &format!("✅  {}", tr.toast_done),
                         ButtonKind::Success,
                         40.0,
-                        13.5,
                     )
                     .clicked()
                     {
                         done = true;
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
-                            .clicked()
+                    ui.add_space(6.0);
+                    if widgets::button_full(
+                        ui,
+                        &format!("⏰  {}", tr.popup_reminder_open),
+                        ButtonKind::Secondary,
+                        40.0,
+                    )
+                    .clicked()
+                    {
+                        open_reminder = true;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        if widgets::button_sized(
+                            ui,
+                            &format!("⏰  {}", tr.popup_reminder_open),
+                            ButtonKind::Secondary,
+                            40.0,
+                            13.5,
+                        )
+                        .clicked()
                         {
-                            close = true;
+                            open_reminder = true;
                         }
+                        if widgets::button_sized(
+                            ui,
+                            &format!("✅  {}", tr.toast_done),
+                            ButtonKind::Success,
+                            40.0,
+                            13.5,
+                        )
+                        .clicked()
+                        {
+                            done = true;
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                        });
                     });
-                });
+                }
             });
 
         if done {
@@ -9456,7 +10294,7 @@ impl RemindersApp {
         let mut show_image = false;
 
         egui::Modal::new(Id::unique("free-game-popup-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 480.0));
@@ -9478,10 +10316,14 @@ impl RemindersApp {
                     Some(theme::alpha(theme::p().success, 100)),
                 );
                 ui.add_space(8.0);
-                ui.label(
-                    RichText::new(&game.title)
-                        .font(theme::bold(21.0))
-                        .color(theme::p().text),
+                widgets::selectable_label(
+                    ui,
+                    Label::new(
+                        RichText::new(&game.title)
+                            .font(theme::bold(21.0))
+                            .color(theme::p().text),
+                    )
+                    .wrap(),
                 );
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
@@ -9550,26 +10392,43 @@ impl RemindersApp {
                     );
                 }
                 ui.add_space(18.0);
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                if is_compact_ui(ctx) {
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 40.0).clicked() {
+                        close = true;
+                    }
+                    ui.add_space(6.0);
+                    if widgets::button_full(
+                        ui,
+                        &format!("🔗  {}", tr.free_games_open_offer),
+                        ButtonKind::Secondary,
+                        40.0,
+                    )
+                    .clicked()
+                    {
+                        open_offer = true;
+                    }
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                            if widgets::button_sized(
+                                ui,
+                                &format!("🔗  {}", tr.free_games_open_offer),
+                                ButtonKind::Secondary,
+                                40.0,
+                                13.5,
+                            )
                             .clicked()
-                        {
-                            close = true;
-                        }
-                        if widgets::button_sized(
-                            ui,
-                            &format!("🔗  {}", tr.free_games_open_offer),
-                            ButtonKind::Secondary,
-                            40.0,
-                            13.5,
-                        )
-                        .clicked()
-                        {
-                            open_offer = true;
-                        }
+                            {
+                                open_offer = true;
+                            }
+                        });
                     });
-                });
+                }
             });
 
         if show_image {
@@ -9682,7 +10541,7 @@ impl RemindersApp {
         let mut actions: Vec<PopupAction> = Vec::new();
 
         egui::Modal::new(Id::unique("multi-popup-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 500.0));
@@ -9906,14 +10765,17 @@ impl RemindersApp {
         let signal_icon = self.channel_icons.signal.clone();
         let github_icon = self.brand_icons.github().cloned();
 
+        let compact = is_compact_ui(ctx);
+        let very_short = ctx.content_rect().height() < 300.0;
         let response = egui::Modal::new(Id::unique("settings-modal"))
-            .frame(modal_frame())
+            .frame(modal_frame(ctx))
             .backdrop_color(theme::p().backdrop)
             .show(ctx, |ui| {
                 ui.set_width(modal_width(ctx, 560.0));
                 modal_title(ui, tr.settings_title, tr.settings_subtitle_platform());
-
-                ui.add_space(12.0);
+                if !very_short {
+                    ui.add_space(12.0);
+                }
                 ui.horizontal_wrapped(|ui| {
                     let tabs = [
                         (SettingsTab::All, tr.settings_tab_all),
@@ -9928,14 +10790,19 @@ impl RemindersApp {
                         }
                     }
                 });
-                ui.add_space(12.0);
+                ui.add_space(if very_short { 4.0 } else { 12.0 });
                 let show_all = settings_tab == SettingsTab::All;
                 let show_app = show_all || settings_tab == SettingsTab::App;
                 let show_calendar = show_all || settings_tab == SettingsTab::Calendar;
                 let show_reminders = show_all || settings_tab == SettingsTab::Reminders;
                 let show_free_games = show_all || settings_tab == SettingsTab::FreeGames;
 
-                let body_max_height = (ctx.content_rect().height() - 280.0).clamp(240.0, 430.0);
+                let body_max_height = if very_short {
+                    (ctx.content_rect().height() - 118.0).max(28.0)
+                } else {
+                    (ctx.content_rect().height() - if compact { 350.0 } else { 280.0 })
+                        .clamp(if compact { 96.0 } else { 220.0 }, 430.0)
+                };
                 ScrollArea::vertical()
                     .id_salt("settings-scroll")
                     .max_height(body_max_height)
@@ -10815,52 +11682,78 @@ impl RemindersApp {
                                         .wrap(),
                                     );
                                     ui.add_space(10.0);
-                                    ui.horizontal(|ui| {
-                                        let export_response = widgets::button_compact(
+                                    if compact {
+                                        if widgets::button_full(
                                             ui,
                                             &format!("📤  {}", tr.export_backup),
                                             ButtonKind::Secondary,
                                             36.0,
-                                            13.0,
-                                        );
-                                        if let Some(scope) = backup_scope_menu(
-                                            ui,
-                                            &export_response,
-                                            tr,
-                                            egui::RectAlign::BOTTOM_START,
-                                            6.0,
-                                            250.0,
-                                        ) {
-                                            do_export = Some(scope);
-                                        } else {
-                                            #[cfg(not(target_os = "android"))]
-                                            if export_response.clicked() {
-                                                do_export = Some(storage::BackupScope::Everything);
-                                            }
+                                        )
+                                        .clicked()
+                                        {
+                                            do_export = Some(storage::BackupScope::Everything);
                                         }
-                                        let import_response = widgets::button_compact(
+                                        ui.add_space(6.0);
+                                        if widgets::button_full(
                                             ui,
                                             &format!("📥  {}", tr.import_backup),
                                             ButtonKind::Secondary,
                                             36.0,
-                                            13.0,
-                                        );
-                                        if let Some(scope) = backup_scope_menu(
-                                            ui,
-                                            &import_response,
-                                            tr,
-                                            egui::RectAlign::BOTTOM_START,
-                                            6.0,
-                                            250.0,
-                                        ) {
-                                            do_import = Some(scope);
-                                        } else {
-                                            #[cfg(not(target_os = "android"))]
-                                            if import_response.clicked() {
-                                                do_import = Some(storage::BackupScope::Everything);
-                                            }
+                                        )
+                                        .clicked()
+                                        {
+                                            do_import = Some(storage::BackupScope::Everything);
                                         }
-                                    });
+                                    } else {
+                                        ui.horizontal(|ui| {
+                                            let export_response = widgets::button_compact(
+                                                ui,
+                                                &format!("📤  {}", tr.export_backup),
+                                                ButtonKind::Secondary,
+                                                36.0,
+                                                13.0,
+                                            );
+                                            if let Some(scope) = backup_scope_menu(
+                                                ui,
+                                                &export_response,
+                                                tr,
+                                                egui::RectAlign::BOTTOM_START,
+                                                6.0,
+                                                250.0,
+                                            ) {
+                                                do_export = Some(scope);
+                                            } else {
+                                                #[cfg(not(target_os = "android"))]
+                                                if export_response.clicked() {
+                                                    do_export =
+                                                        Some(storage::BackupScope::Everything);
+                                                }
+                                            }
+                                            let import_response = widgets::button_compact(
+                                                ui,
+                                                &format!("📥  {}", tr.import_backup),
+                                                ButtonKind::Secondary,
+                                                36.0,
+                                                13.0,
+                                            );
+                                            if let Some(scope) = backup_scope_menu(
+                                                ui,
+                                                &import_response,
+                                                tr,
+                                                egui::RectAlign::BOTTOM_START,
+                                                6.0,
+                                                250.0,
+                                            ) {
+                                                do_import = Some(scope);
+                                            } else {
+                                                #[cfg(not(target_os = "android"))]
+                                                if import_response.clicked() {
+                                                    do_import =
+                                                        Some(storage::BackupScope::Everything);
+                                                }
+                                            }
+                                        });
+                                    }
                                     ui.add_space(4.0);
                                     widgets::selectable_label(
                                         ui,
@@ -10913,23 +11806,43 @@ impl RemindersApp {
                         }
                     });
 
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
-                            .clicked()
-                        {
-                            close = true;
-                        }
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(tr.autosave_note)
-                                    .font(theme::regular(12.0))
-                                    .color(theme::p().faint),
-                            );
+                ui.add_space(if very_short { 3.0 } else { 16.0 });
+                if very_short {
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 32.0).clicked() {
+                        close = true;
+                    }
+                } else if compact {
+                    if widgets::button_full(ui, tr.close, ButtonKind::Primary, 40.0).clicked() {
+                        close = true;
+                    }
+                    ui.add_space(6.0);
+                    widgets::selectable_label(
+                        ui,
+                        Label::new(
+                            RichText::new(tr.autosave_note)
+                                .font(theme::regular(12.0))
+                                .color(theme::p().faint),
+                        )
+                        .wrap(),
+                    );
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::button_sized(ui, tr.close, ButtonKind::Primary, 40.0, 14.0)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(tr.autosave_note)
+                                        .font(theme::regular(12.0))
+                                        .color(theme::p().faint),
+                                );
+                            });
                         });
                     });
-                });
+                }
             });
 
         if response.should_close() {
@@ -11487,20 +12400,128 @@ fn free_game_card_ui(
     } else {
         Stroke::new(1.0, theme::p().border)
     };
+    let compact = ui.available_width() < 560.0;
     egui::Frame::new()
         .fill(fill)
         .corner_radius(theme::rounded(14))
-        .inner_margin(Margin::symmetric(16, 14))
+        .inner_margin(Margin::symmetric(
+            if compact { 12 } else { 16 },
+            if compact { 12 } else { 14 },
+        ))
         .stroke(stroke)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let cover_response = free_game_cover_ui(
+            let kind_label = free_game_kind_label(tr, game);
+            let badges = |ui: &mut Ui| {
+                widgets::chip_icon(
                     ui,
-                    cover,
-                    Vec2::new(GAME_CARD_IMAGE_W, GAME_CARD_IMAGE_H),
-                    10,
+                    store_icon,
+                    "🎮",
+                    &game.store,
+                    theme::p().muted,
+                    theme::p().surface_2,
+                    Some(theme::p().border),
                 );
+                widgets::chip(
+                    ui,
+                    tr.free_games_free_label,
+                    theme::WHITE,
+                    theme::free_tag_bg(),
+                    None,
+                );
+                if game.key_giveaway {
+                    widgets::chip(
+                        ui,
+                        &format!("🎯  {kind_label}"),
+                        theme::key_giveaway_fg(),
+                        theme::key_giveaway_soft(),
+                        Some(theme::key_giveaway_stroke()),
+                    );
+                } else if game.kind == FreeGameKind::EarlyAccess {
+                    widgets::chip(
+                        ui,
+                        &format!("✨  {kind_label}"),
+                        theme::p().accent_hover,
+                        theme::accent_soft(),
+                        Some(theme::alpha(theme::p().accent, 80)),
+                    );
+                }
+            };
+            let details = |ui: &mut Ui| {
+                ui.add_space(5.0);
+                widgets::selectable_label(
+                    ui,
+                    Label::new(
+                        RichText::new(&game.title)
+                            .font(theme::semibold(16.0))
+                            .color(theme::p().text),
+                    )
+                    .wrap(),
+                );
+                if !game.description.is_empty() {
+                    ui.add_space(2.0);
+                    widgets::selectable_label(
+                        ui,
+                        Label::new(
+                            RichText::new(truncate_chars(&game.description, 220))
+                                .font(theme::regular(12.5))
+                                .color(theme::p().muted),
+                        )
+                        .wrap(),
+                    );
+                }
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                    if let Some(worth) = &game.worth {
+                        widgets::chip(
+                            ui,
+                            &format!("💰  {worth}"),
+                            theme::p().muted,
+                            theme::p().surface_2,
+                            Some(theme::p().border),
+                        );
+                    }
+                    if let Some(start) = game.starts_at.filter(|_| upcoming) {
+                        widgets::chip(
+                            ui,
+                            &format!(
+                                "📌  {} {}",
+                                tr.free_games_starts_label,
+                                tr.format_local_full_with(start, date_format, time_format)
+                            ),
+                            theme::p().text_soft,
+                            theme::p().surface_2,
+                            Some(theme::p().border),
+                        );
+                    }
+                    if let Some(end) = game.end_at {
+                        widgets::chip(
+                            ui,
+                            &format!(
+                                "📌  {} {}",
+                                tr.free_games_ends_label,
+                                tr.format_local_full_with(end, date_format, time_format)
+                            ),
+                            theme::p().text_soft,
+                            theme::p().surface_2,
+                            Some(theme::p().border),
+                        );
+                    } else if !upcoming {
+                        widgets::chip(
+                            ui,
+                            &format!("📌  {}", tr.free_games_no_end),
+                            theme::p().muted,
+                            theme::p().surface_2,
+                            Some(theme::p().border),
+                        );
+                    }
+                });
+            };
+            if compact {
+                let width = ui.available_width().max(80.0);
+                let height = (width * 9.0 / 16.0).clamp(110.0, 180.0);
+                let cover_response = free_game_cover_ui(ui, cover, Vec2::new(width, height), 10);
                 if cover_response.clicked() {
                     if let Some(texture) = cover {
                         *preview = Some(ImagePreview {
@@ -11509,135 +12530,76 @@ fn free_game_card_ui(
                         });
                     }
                 }
-                ui.add_space(14.0);
-                ui.vertical(|ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        widgets::chip_icon(
-                            ui,
-                            store_icon,
-                            "🎮",
-                            &game.store,
-                            theme::p().muted,
-                            theme::p().surface_2,
-                            Some(theme::p().border),
-                        );
-                        widgets::chip(
-                            ui,
-                            tr.free_games_free_label,
-                            theme::WHITE,
-                            theme::free_tag_bg(),
-                            None,
-                        );
-                        let kind_label = free_game_kind_label(tr, game);
-                        if game.key_giveaway {
-                            widgets::chip(
-                                ui,
-                                &format!("🎯  {kind_label}"),
-                                theme::key_giveaway_fg(),
-                                theme::key_giveaway_soft(),
-                                Some(theme::key_giveaway_stroke()),
-                            );
-                        } else if game.kind == FreeGameKind::EarlyAccess {
-                            widgets::chip(
-                                ui,
-                                &format!("✨  {kind_label}"),
-                                theme::p().accent_hover,
-                                theme::accent_soft(),
-                                Some(theme::alpha(theme::p().accent, 80)),
-                            );
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                    badges(ui);
+                });
+                details(ui);
+                ui.add_space(8.0);
+                if upcoming {
+                    widgets::button_disabled(
+                        ui,
+                        &format!("⏳  {}", tr.free_games_coming_soon),
+                        36.0,
+                        12.5,
+                    );
+                } else if widgets::button_full(
+                    ui,
+                    &format!("🔗  {}", tr.free_games_open_offer),
+                    ButtonKind::Primary,
+                    36.0,
+                )
+                .clicked()
+                {
+                    open_clicked = true;
+                }
+            } else {
+                ui.horizontal(|ui| {
+                    let cover_response = free_game_cover_ui(
+                        ui,
+                        cover,
+                        Vec2::new(GAME_CARD_IMAGE_W, GAME_CARD_IMAGE_H),
+                        10,
+                    );
+                    if cover_response.clicked() {
+                        if let Some(texture) = cover {
+                            *preview = Some(ImagePreview {
+                                texture: texture.clone(),
+                                title: game.title.clone(),
+                            });
                         }
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if upcoming {
-                                widgets::button_disabled(
+                    }
+                    ui.add_space(14.0);
+                    ui.vertical(|ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            badges(ui);
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if upcoming {
+                                    widgets::button_disabled(
+                                        ui,
+                                        &format!("⏳  {}", tr.free_games_coming_soon),
+                                        34.0,
+                                        12.5,
+                                    );
+                                } else if widgets::button_sized(
                                     ui,
-                                    &format!("⏳  {}", tr.free_games_coming_soon),
+                                    &format!("🔗  {}", tr.free_games_open_offer),
+                                    ButtonKind::Primary,
                                     34.0,
                                     12.5,
-                                );
-                            } else if widgets::button_sized(
-                                ui,
-                                &format!("🔗  {}", tr.free_games_open_offer),
-                                ButtonKind::Primary,
-                                34.0,
-                                12.5,
-                            )
-                            .clicked()
-                            {
-                                open_clicked = true;
-                            }
+                                )
+                                .clicked()
+                                {
+                                    open_clicked = true;
+                                }
+                            });
                         });
-                    });
-                    ui.add_space(6.0);
-                    widgets::selectable_label(
-                        ui,
-                        Label::new(
-                            RichText::new(&game.title)
-                                .font(theme::semibold(16.0))
-                                .color(theme::p().text),
-                        )
-                        .wrap(),
-                    );
-                    if !game.description.is_empty() {
-                        ui.add_space(2.0);
-                        widgets::selectable_label(
-                            ui,
-                            Label::new(
-                                RichText::new(truncate_chars(&game.description, 220))
-                                    .font(theme::regular(12.5))
-                                    .color(theme::p().muted),
-                            )
-                            .wrap(),
-                        );
-                    }
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        if let Some(worth) = &game.worth {
-                            widgets::chip(
-                                ui,
-                                &format!("💰  {worth}"),
-                                theme::p().muted,
-                                theme::p().surface_2,
-                                Some(theme::p().border),
-                            );
-                        }
-                        if let Some(start) = game.starts_at.filter(|_| upcoming) {
-                            widgets::chip(
-                                ui,
-                                &format!(
-                                    "📌  {} {}",
-                                    tr.free_games_starts_label,
-                                    tr.format_local_full_with(start, date_format, time_format)
-                                ),
-                                theme::p().text_soft,
-                                theme::p().surface_2,
-                                Some(theme::p().border),
-                            );
-                        }
-                        if let Some(end) = game.end_at {
-                            widgets::chip(
-                                ui,
-                                &format!(
-                                    "📌  {} {}",
-                                    tr.free_games_ends_label,
-                                    tr.format_local_full_with(end, date_format, time_format)
-                                ),
-                                theme::p().text_soft,
-                                theme::p().surface_2,
-                                Some(theme::p().border),
-                            );
-                        } else if !upcoming {
-                            widgets::chip(
-                                ui,
-                                &format!("📌  {}", tr.free_games_no_end),
-                                theme::p().muted,
-                                theme::p().surface_2,
-                                Some(theme::p().border),
-                            );
-                        }
+                        details(ui);
                     });
                 });
-            });
+            }
         });
     open_clicked
 }
@@ -11666,10 +12628,15 @@ fn setting_row_with_badge(
                     ui.add_space(6.0);
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(
-                                RichText::new(title)
-                                    .font(theme::semibold(13.5))
-                                    .color(theme::p().text),
+                            ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                            widgets::selectable_label(
+                                ui,
+                                Label::new(
+                                    RichText::new(title)
+                                        .font(theme::semibold(13.5))
+                                        .color(theme::p().text),
+                                )
+                                .wrap(),
                             );
                             if let Some(badge) = badge {
                                 widgets::chip(
@@ -11710,10 +12677,14 @@ fn tutorial_box(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
 }
 
 fn tutorial_heading(ui: &mut Ui, text: &str) {
-    ui.label(
-        RichText::new(text)
-            .font(theme::semibold(12.5))
-            .color(theme::p().text),
+    widgets::selectable_label(
+        ui,
+        Label::new(
+            RichText::new(text)
+                .font(theme::semibold(12.5))
+                .color(theme::p().text),
+        )
+        .wrap(),
     );
 }
 
@@ -11750,6 +12721,52 @@ fn tutorial_code(ui: &mut Ui, code: &str) {
 }
 
 fn chat_id_formats_table(ui: &mut Ui, tr: &Tr) {
+    let rows = [
+        (tr.chat_id_private, tr.chat_id_private_format, "123456789"),
+        (tr.chat_id_group, tr.chat_id_group_format, "-987654321"),
+        (
+            tr.chat_id_supergroup,
+            tr.chat_id_supergroup_format,
+            "-1001234567890",
+        ),
+    ];
+    if ui.available_width() < 400.0 {
+        for (index, (kind, format, example)) in rows.into_iter().enumerate() {
+            if index > 0 {
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(6.0);
+            }
+            widgets::selectable_label(
+                ui,
+                Label::new(
+                    RichText::new(kind)
+                        .font(theme::semibold(11.5))
+                        .color(theme::p().text_soft),
+                )
+                .wrap(),
+            );
+            widgets::selectable_label(
+                ui,
+                Label::new(
+                    RichText::new(format)
+                        .font(theme::regular(11.5))
+                        .color(theme::p().muted),
+                )
+                .wrap(),
+            );
+            widgets::selectable_label(
+                ui,
+                Label::new(
+                    RichText::new(example)
+                        .font(theme::code(11.5))
+                        .color(theme::p().cyan),
+                )
+                .wrap(),
+            );
+        }
+        return;
+    }
     egui::Grid::new("chat-id-formats")
         .num_columns(3)
         .spacing(vec2(16.0, 6.0))
@@ -11762,15 +12779,6 @@ fn chat_id_formats_table(ui: &mut Ui, tr: &Tr) {
                 );
             }
             ui.end_row();
-            let rows = [
-                (tr.chat_id_private, tr.chat_id_private_format, "123456789"),
-                (tr.chat_id_group, tr.chat_id_group_format, "-987654321"),
-                (
-                    tr.chat_id_supergroup,
-                    tr.chat_id_supergroup_format,
-                    "-1001234567890",
-                ),
-            ];
             for (kind, format, example) in rows {
                 ui.label(
                     RichText::new(kind)
@@ -11853,28 +12861,37 @@ fn remote_card(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                if let Some(texture) = icon {
-                    draw_icon(ui, texture, 38.0);
-                    ui.add_space(2.0);
-                }
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new(title)
-                            .font(theme::semibold(13.5))
-                            .color(theme::p().text),
-                    );
-                    widgets::selectable_label(
-                        ui,
-                        Label::new(
-                            RichText::new(description)
-                                .font(theme::regular(12.0))
-                                .color(theme::p().muted),
-                        )
-                        .wrap(),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
                     widgets::toggle(ui, enabled, title).on_hover_text(tr.enabled_label);
+                    ui.add_space(8.0);
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                        ui.horizontal(|ui| {
+                            if let Some(texture) = icon {
+                                draw_icon(ui, texture, 38.0);
+                                ui.add_space(4.0);
+                            }
+                            ui.vertical(|ui| {
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(title)
+                                            .font(theme::semibold(13.5))
+                                            .color(theme::p().text),
+                                    )
+                                    .wrap(),
+                                );
+                                widgets::selectable_label(
+                                    ui,
+                                    Label::new(
+                                        RichText::new(description)
+                                            .font(theme::regular(12.0))
+                                            .color(theme::p().muted),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                        });
+                    });
                 });
             });
             ui.add_space(8.0);
@@ -11893,7 +12910,8 @@ fn remote_card(
                 tutorial(ui);
             }
             ui.add_space(10.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
                 let label = if testing { tr.sending } else { tr.send_test };
                 if widgets::button_sized(ui, label, ButtonKind::Secondary, 34.0, 12.5).clicked()
                     && !testing
@@ -12313,7 +13331,14 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 fn is_mobile_ui(ctx: &Context) -> bool {
-    ctx.content_rect().width() < 760.0
+    let rect = ctx.content_rect();
+    rect.width() < 760.0 || (rect.width() < 980.0 && rect.height() < 520.0)
+}
+
+/// Layout compacto para telas estreitas e também para telas baixas (ex.:
+/// celular em paisagem ou com o teclado aberto).
+fn is_compact_ui(ctx: &Context) -> bool {
+    is_mobile_ui(ctx) || ctx.content_rect().height() < 560.0
 }
 
 #[cfg(not(target_os = "android"))]
